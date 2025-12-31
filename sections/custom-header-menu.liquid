@@ -1,0 +1,281 @@
+{% comment %}
+============================================================================
+CÓDIGO MODIFICADO v3
+- El CSS para móviles ahora oculta TODO el header, incluyendo el logo.
+============================================================================
+{% endcomment %}
+
+{% schema %}
+{
+  "name": "Header Mega Aveda",
+  "settings": [
+    {
+      "type": "header",
+      "content": "Configuración del Logo"
+    },
+    {
+      "type": "image_picker",
+      "id": "logo_image",
+      "label": "Logo Principal"
+    },
+    {
+      "type": "range",
+      "id": "logo_max_height",
+      "label": "Tamaño del Logo (Altura máxima)",
+      "min": 30,
+      "max": 150,
+      "step": 5,
+      "unit": "px",
+      "default": 40
+    },
+    {
+      "type": "url",
+      "id": "logo_link",
+      "label": "Enlace del Logo",
+      "default": "/"
+    },
+    {
+      "type": "header",
+      "content": "Configuración del Menú"
+    },
+    {
+      "type": "link_list",
+      "id": "primary_menu",
+      "label": "Menú Principal",
+      "info": "Este menú debe tener 3 niveles. Nivel 1: Título principal. Nivel 2: Título de columna. Nivel 3: Enlaces."
+    },
+    {
+      "type": "header",
+      "content": "Estilos de Fuente del Menú Principal"
+    },
+    { "type": "font_picker", "id": "menu_font", "label": "Tipografía del Menú", "default": "helvetica_n4" },
+    { "type": "range", "id": "menu_font_size", "label": "Tamaño de Fuente del Menú", "min": 10, "max": 20, "step": 1, "unit": "px", "default": 13 },
+    { "type": "header", "content": "Estilos de Títulos (Columnas Dropdown)" },
+    { "type": "font_picker", "id": "submenu_title_font", "label": "Tipografía de Títulos (Dropdown)", "default": "helvetica_n7" },
+    { "type": "range", "id": "submenu_title_font_size", "label": "Tamaño de Títulos (Dropdown)", "min": 10, "max": 22, "step": 1, "unit": "px", "default": 14 },
+    { "type": "header", "content": "Estilos de Enlaces (Dropdown)" },
+    { "type": "font_picker", "id": "submenu_link_font", "label": "Tipografía de Enlaces (Dropdown)", "default": "helvetica_n4" },
+    { "type": "range", "id": "submenu_link_font_size", "label": "Tamaño de Enlaces (Dropdown)", "min": 10, "max": 20, "step": 1, "unit": "px", "default": 14 },
+    { "type": "header", "content": "Imágenes Promocionales en Menú" },
+    { "type": "image_picker", "id": "promo_image_1", "label": "Imagen Promocional 1" },
+    { "type": "url", "id": "promo_image_1_link", "label": "Enlace para Imagen 1" },
+    { "type": "image_picker", "id": "promo_image_2", "label": "Imagen Promocional 2" },
+    { "type": "url", "id": "promo_image_2_link", "label": "Enlace para Imagen 2" },
+    { "type": "image_picker", "id": "promo_image_3", "label": "Imagen Promocional 3" },
+    { "type": "url", "id": "promo_image_3_link", "label": "Enlace para Imagen 3" },
+    { "type": "image_picker", "id": "promo_image_4", "label": "Imagen Promocional 4" },
+    { "type": "url", "id": "promo_image_4_link", "label": "Enlace para Imagen 4" },
+    { "type": "image_picker", "id": "promo_image_5", "label": "Imagen Promocional 5" },
+    { "type": "url", "id": "promo_image_5_link", "label": "Enlace para Imagen 5" }
+  ],
+  "presets": [ { "name": "Header Mega Aveda" } ]
+}
+{% endschema %}
+
+<style>
+/* --- Estilos Generales del Header --- */
+#MegaHeaderAveda { position: relative; z-index: 101; }
+#MegaHeaderAveda .header-mega__inner { max-width: 1400px; margin: 0 auto; display: flex; flex-direction: column; align-items: center; padding: 1rem 2rem; gap: 1.5rem; }
+
+/* REGLA MODIFICADA PARA EL TAMAÑO DEL LOGO */
+#MegaHeaderAveda .header-mega__logo img {
+  max-height: {{ section.settings.logo_max_height }}px;
+  height: auto;
+  width: auto;
+}
+
+#MegaHeaderAveda .header-mega__bottom-row { display: flex; align-items: center; justify-content: center; width: 100%; gap: 2rem; }
+#MegaHeaderAveda .header-mega__nav { display: flex; justify-content: center; list-style: none; margin: 0; padding: 0; gap: 2.5rem; }
+#MegaHeaderAveda .header-mega__nav-item { position: static; }
+#MegaHeaderAveda .header-mega__nav-item > a { text-decoration: none; color: #000; font-family: {{ section.settings.menu_font.family }}, {{ section.settings.menu_font.fallback_families }}; font-weight: {{ section.settings.menu_font.weight }}; font-style: {{ section.settings.menu_font.style }}; font-size: {{ section.settings.menu_font_size }}px; text-transform: uppercase; letter-spacing: 0.1em; padding: 1.5rem 0; border-bottom: 2px solid transparent; transition: color 0.3s, border-color 0.3s; }
+#MegaHeaderAveda .header-mega__dropdown { display: block; position: absolute; top: 100%; left: 0; right: 0; width: 100%; background-color: #fff; box-shadow: 0 8px 16px rgba(0,0,0,0.1); padding: 3rem 0; opacity: 0; visibility: hidden; transition: opacity 0.3s ease, visibility 0.3s ease; text-align: left; }
+#MegaHeaderAveda .header-mega__nav-item.is-open .header-mega__dropdown { opacity: 1; visibility: visible; z-index: 102; }
+#MegaHeaderAveda .header-mega__dropdown-inner { max-width: 1200px; margin: 0 auto; display: grid; grid-template-columns: repeat(5, 1fr); gap: 2rem; padding: 0 2rem; }
+#MegaHeaderAveda .header-mega__column { display: flex; flex-direction: column; }
+#MegaHeaderAveda .header-mega__column-title { color: #000; text-transform: uppercase; margin: 0 0 1rem 0; letter-spacing: 0.05em; padding: 0.4rem 0; text-decoration: none; font-family: {{ section.settings.submenu_title_font.family }}, {{ section.settings.submenu_title_font.fallback_families }}; font-weight: {{ section.settings.submenu_title_font.weight }}; font-style: {{ section.settings.submenu_title_font.style }}; font-size: {{ section.settings.submenu_title_font_size }}px; }
+#MegaHeaderAveda .header-mega__column a:not(.header-mega__column-title) { text-decoration: none; color: #333; padding: 0.4rem 0; transition: color 0.3s; text-transform: none; border: none; font-family: {{ section.settings.submenu_link_font.family }}, {{ section.settings.submenu_link_font.fallback_families }}; font-weight: {{ section.settings.submenu_link_font.weight }}; font-style: {{ section.settings.submenu_link_font.style }}; font-size: {{ section.settings.submenu_link_font_size }}px; }
+#MegaHeaderAveda .header-mega__column a:not(.header-mega__column-title):hover { color: #000; }
+#MegaHeaderAveda .header-mega__image-column img { width: 100%; height: auto; display: block; }
+
+/* --- NUEVOS ESTILOS PARA ICONOS --- */
+.header-mega__icons { display: flex; align-items: center; gap: 1.5rem; }
+.header-icon { background: none; border: none; padding: 0; cursor: pointer; display: flex; align-items: center; color: #000; position: relative; }
+.header-icon svg { width: 24px; height: 24px; stroke-width: 1.5; }
+.cart-count-bubble { position: absolute; top: -5px; right: -8px; background-color: #000; color: #fff; border-radius: 50%; width: 18px; height: 18px; font-size: 11px; line-height: 18px; text-align: center; font-weight: bold; }
+
+/* --- ESTILOS PARA LA BÚSQUEDA --- */
+.search-drawer { display: none; align-items: center; justify-content: center; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(255, 255, 255, 0.95); z-index: 200; opacity: 0; transition: opacity 0.3s ease; }
+.search-drawer.is-visible { display: flex; opacity: 1; }
+
+/* --- ESTILOS PARA LA BÚSQUEDA (CORREGIDOS) --- */
+.search-drawer__form {
+  position: relative;
+  width: 100%;
+  max-width: 600px;
+}
+.search-drawer__input {
+  width: 100%;
+  font-size: 1.5rem;
+  padding: 1rem 4.5rem 1rem 1rem; /* Ajuste de padding: arriba, derecha, abajo, izquierda */
+  border: none;
+  border-bottom: 2px solid #000;
+  background-color: transparent;
+  position: relative;
+  z-index: 1; 
+}
+.search-drawer__submit {
+    position: absolute;
+    top: 50%;
+    right: 0.5rem;
+    transform: translateY(-50%);
+    background: transparent;
+    border: none;
+    padding: 0.5rem;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #000;
+    z-index: 2; /* Importante: asegura que el botón esté sobre el campo de input */
+}
+.search-drawer__submit svg {
+    width: 28px;
+    height: 28px;
+    stroke-width: 1.5;
+}
+.search-drawer__input:focus { outline: none; }
+.search-drawer__close { position: absolute; top: -4rem; right: 0; background: none; border: none; cursor: pointer; }
+.search-drawer__close svg { width: 28px; height: 28px; }
+body.search-is-open { overflow: hidden; }
+
+/*
+ ============================================================================
+  INICIO: ESTILOS PARA RESPONSIVE - OCULTAR HEADER COMPLETO EN MÓVIL
+ ============================================================================
+*/
+@media screen and (max-width: 990px) {
+  /* Oculta todo el componente del header en pantallas pequeñas */
+  #MegaHeaderAveda {
+    display: none;
+  }
+}
+/*
+ ============================================================================
+  FIN: ESTILOS PARA RESPONSIVE
+ ============================================================================
+*/
+</style>
+
+<header class="header-mega" id="MegaHeaderAveda">
+  <div class="header-mega__inner">
+    <div class="header-mega__logo">
+      <a href="{{ section.settings.logo_link | default: '/' }}">
+        {% if section.settings.logo_image %}
+          <img src="{{ section.settings.logo_image | image_url }}" alt="{{ shop.name }} Logo">
+        {% else %}
+          <span>{{ shop.name }}</span>
+        {% endif %}
+      </a>
+    </div>
+
+    <div class="header-mega__bottom-row">
+      <nav>
+        <ul class="header-mega__nav">
+          {%- for link in linklists[section.settings.primary_menu].links -%}
+            <li class="header-mega__nav-item">
+              <a href="{{ link.url }}">{{ link.title }}</a>
+              {%- if link.links.size > 0 -%}
+                <div class="header-mega__dropdown">
+                  <div class="header-mega__dropdown-inner">
+                    {% for sub_link in link.links %}
+                      {% case sub_link.handle %}
+                        {% when 'columna-imagen-1' %}
+                          {% if section.settings.promo_image_1 != blank %}<div class="header-mega__image-column"><a href="{{ section.settings.promo_image_1_link }}"><img src="{{ section.settings.promo_image_1 | image_url: width: 500 }}" alt="{{ section.settings.promo_image_1.alt | escape }}"></a></div>{% endif %}
+                        {% when 'columna-imagen-2' %}
+                          {% if section.settings.promo_image_2 != blank %}<div class="header-mega__image-column"><a href="{{ section.settings.promo_image_2_link }}"><img src="{{ section.settings.promo_image_2 | image_url: width: 500 }}" alt="{{ section.settings.promo_image_2.alt | escape }}"></a></div>{% endif %}
+                        {% when 'columna-imagen-3' %}
+                          {% if section.settings.promo_image_3 != blank %}<div class="header-mega__image-column"><a href="{{ section.settings.promo_image_3_link }}"><img src="{{ section.settings.promo_image_3 | image_url: width: 500 }}" alt="{{ section.settings.promo_image_3.alt | escape }}"></a></div>{% endif %}
+                        {% when 'columna-imagen-4' %}
+                          {% if section.settings.promo_image_4 != blank %}<div class="header-mega__image-column"><a href="{{ section.settings.promo_image_4_link }}"><img src="{{ section.settings.promo_image_4 | image_url: width: 500 }}" alt="{{ section.settings.promo_image_4.alt | escape }}"></a></div>{% endif %}
+                        {% when 'columna-imagen-5' %}
+                          {% if section.settings.promo_image_5 != blank %}<div class="header-mega__image-column"><a href="{{ section.settings.promo_image_5_link }}"><img src="{{ section.settings.promo_image_5 | image_url: width: 500 }}" alt="{{ section.settings.promo_image_5.alt | escape }}"></a></div>{% endif %}
+                        {% else %}
+                          <div class="header-mega__column"><a href="{{ sub_link.url }}" class="header-mega__column-title">{{ sub_link.title }}</a>{% for child_link in sub_link.links %}<a href="{{ child_link.url }}">{{ child_link.title }}</a>{% endfor %}</div>
+                      {% endcase %}
+                    {% endfor %}
+                  </div>
+                </div>
+              {%- endif -%}
+            </li>
+          {%- endfor -%}
+        </ul>
+      </nav>
+      
+      <div class="header-mega__icons">
+        <button type="button" class="header-icon" aria-label="Abrir búsqueda" id="SearchIconButton">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+        </button>
+
+        <a href="{{ routes.account_url }}" class="header-icon" aria-label="Cuenta">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path></svg>
+        </a>
+
+        <a href="{{ routes.cart_url }}" class="header-icon" aria-label="Carrito">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"></path></svg>
+          {%- if cart.item_count > 0 -%}
+            <span class="cart-count-bubble">{{ cart.item_count }}</span>
+          {%- endif -%}
+        </a>
+      </div>
+
+    </div>
+  </div>
+</header>
+
+<div class="search-drawer" id="SearchDrawer">
+  <button type="button" class="search-drawer__close" aria-label="Cerrar búsqueda" id="SearchCloseButton">
+    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path></svg>
+  </button>
+  
+  <form action="{{ routes.search_url }}" method="get" class="search-drawer__form" role="search">
+    <input type="hidden" name="type" value="product">
+    <input type="search" name="q" class="search-drawer__input" placeholder="Buscar productos..." aria-label="Buscar productos" id="SearchInput" autocomplete="off">
+    <button type="submit" class="search-drawer__submit" aria-label="Buscar">
+        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+        </svg>
+    </button>
+  </form>
+</div>
+
+<script>
+  document.addEventListener('DOMContentLoaded', function() {
+    const menuItems = document.querySelectorAll('#MegaHeaderAveda .header-mega__nav-item');
+    menuItems.forEach(item => { if (item.querySelector('.header-mega__dropdown')) { item.addEventListener('mouseenter', function() { this.classList.add('is-open'); }); item.addEventListener('mouseleave', function() { this.classList.remove('is-open'); }); } });
+    
+    const searchDrawer = document.getElementById('SearchDrawer');
+    const openSearchButton = document.getElementById('SearchIconButton');
+    const closeSearchButton = document.getElementById('SearchCloseButton');
+    const searchInput = document.getElementById('SearchInput');
+    const openSearch = () => { searchDrawer.classList.add('is-visible'); document.body.classList.add('search-is-open'); setTimeout(() => searchInput.focus(), 300); };
+    const closeSearch = () => { searchDrawer.classList.remove('is-visible'); document.body.classList.remove('search-is-open'); };
+    
+    openSearchButton.addEventListener('click', openSearch);
+    closeSearchButton.addEventListener('click', closeSearch);
+    document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && searchDrawer.classList.contains('is-visible')) { closeSearch(); } });
+
+    // --- CÓDIGO NUEVO PARA FORZAR BÚSQUEDA ---
+    const searchForm = document.querySelector('.search-drawer__form');
+    // La variable 'searchInput' ya fue definida en el código anterior, así que la reusamos.
+
+    // Este listener fuerza el envío del formulario al presionar "Enter" en el campo de búsqueda
+    searchInput.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') {
+            event.preventDefault(); // Previene el comportamiento de otros scripts
+            searchForm.submit();    // Envía el formulario manualmente
+        }
+    });
+    // --- FIN DEL CÓDIGO NUEVO ---
+    
+  });
+</script>

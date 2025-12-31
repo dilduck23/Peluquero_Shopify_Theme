@@ -1,0 +1,303 @@
+{% comment %}
+  Hero Events Carousel (v4.0)
+  - Incluye estilos tipográficos Poppins y CTA tipo botón.
+  - Soporte para metafields event.date / custom.event_date.
+{% endcomment %}
+
+{% assign now_s = 'now' | date: '%s' | plus: 0 %}
+{% assign today_s = 'now' | date: '%Y-%m-%d' | date: '%s' | plus: 0 %}
+
+
+
+
+<section class="events-row section-{{ section.id }}"
+  style="
+    --gap: {{ section.settings.gap | default: 16 }}px;
+    --edge: {{ section.settings.edge | default: 16 }}px;
+    --vpad: {{ section.settings.vpad | default: 24 }}px;
+
+    --card-w-desktop: 300px;
+    --card-w-mobile: {{ section.settings.card_w_mobile | default: 240 }}px;
+
+    --h-img: calc(var(--card-w) * 2 / 3);
+    --h-band: 160px;
+    --h-card: calc(var(--h-img) + var(--h-band));
+
+    /* ⚙️ Tipografía y colores */
+    --ff: 'Poppins', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans';
+    --title-size: 18px;
+    --subtitle-size: 14px;
+    --desc-size: 13px;
+    --cta-size: 14px;
+
+    --title-color: #111;
+    --subtitle-color: #202020;
+    --desc-color: #555;
+    --cta-color: #111;
+  "
+>
+  <div class="ev__header">
+    {% if section.settings.title != blank %}
+      <h2 class="ev__title">{{ section.settings.title }}</h2>
+    {% endif %}
+  </div>
+
+  <div class="ev__viewport">
+    <div class="ev__track" id="track-{{ section.id }}" role="list" tabindex="0">
+      {% assign src_blog = section.settings.blog %}
+      {% assign max_items = section.settings.limit | default: 10 %}
+      {% assign rendered = 0 %}
+
+      {% if src_blog == blank %}
+        {% if request.design_mode %}
+          <div style="padding:12px 16px;margin:0 var(--edge);background:#fff3cd;border:1px solid #ffeeba;border-radius:8px;color:#856404;">
+            Selecciona un <strong>Blog fuente</strong> en la configuración de la sección.
+          </div>
+        {% endif %}
+      {% else %}
+{% assign stamped = '' %}
+{% for a in src_blog.articles %}
+  {% assign date_obj = a.metafields.event.date | default: a.metafields.custom.event_date %}
+  {% if date_obj != blank %}
+    {%- comment -%} Normalizar a día (ignorar horas) {%- endcomment -%}
+    {% assign date_str = date_obj | date: '%Y-%m-%d' %}
+    {% assign dts = date_str | date: '%s' | plus: 0 %}
+    {% assign stamped = stamped | append: dts | append: '|' | append: a.id | append: ',' %}
+  {% endif %}
+{% endfor %}
+
+
+        {% assign items = stamped | split: ',' | sort %}
+        {% for pair in items %}
+          {% if pair == '' %}{% continue %}{% endif %}
+          {% assign parts = pair | split: '|' %}
+          {% assign dts = parts[0] | plus: 0 %}
+          {% assign art_id = parts[1] | plus: 0 %}
+
+          {%- comment -%} Hoy cuenta como vigente {%- endcomment -%}
+          {% if section.settings.future_only and dts < today_s %}
+            {% continue %}
+          {% endif %}
+
+          {% assign article = src_blog.articles | where: 'id', art_id | first %}
+          {% if article == blank %}{% continue %}{% endif %}
+
+          {% assign diff_s = dts | minus: today_s %}
+          {% assign diff_d = diff_s | divided_by: 86400 %}
+
+
+              {% assign badge = '' %}
+          {% if diff_d > 1 %}
+            {% assign badge = 'Faltan ' | append: diff_d | append: ' días' %}
+          {% elsif diff_d == 1 %}
+            {% assign badge = 'Falta 1 día' %}
+          {% elsif diff_d == 0 %}
+            {% assign badge = '¡Hoy!' %}
+          {% elsif diff_d < 0 and section.settings.show_past_badge %}
+            {% assign badge = 'Finalizado' %}
+          {% endif %}
+
+
+          {% assign title = article.metafields.event.title | default: article.metafields.custom.event_title | default: article.title %}
+          {% assign subtitle = article.metafields.event.subtitle | default: article.metafields.custom.event_subtitle %}
+          {% assign desc = article.metafields.event.description | default: article.metafields.custom.event_description %}
+          {% assign img = article.image %}
+          {% assign alt_txt = img.alt | default: title %}
+
+          <article class="ev__card" role="listitem">
+            <a class="ev__link" href="{{ article.url }}">
+              <div class="ev__media">
+                {% if img %}
+                  {{ img | image_url: width: 900 | image_tag: loading: 'lazy', widths: '480,720,900', class: 'ev__img', alt: alt_txt }}
+                {% else %}
+                  <div class="ev__placeholder"></div>
+                {% endif %}
+                {% if badge != blank %}
+                  {% assign badge_class = '' %}
+                  {% if diff_d > 0 %}
+                    {% assign badge_class = 'ev__badge--futuro' %}
+                  {% elsif diff_d == 0 %}
+                    {% assign badge_class = 'ev__badge--hoy' %}
+                  {% elsif diff_d < 0 %}
+                    {% assign badge_class = 'ev__badge--finalizado' %}
+                  {% endif %}
+                  <span class="ev__badge {{ badge_class }}">{{ badge }}</span>
+                {% endif %}
+              </div>
+
+              <div class="ev__content">
+                <h3 class="ev__title-card">{{ title }}</h3>
+                {% if subtitle != blank %}
+                  <p class="ev__subtitle">{{ subtitle }}</p>
+                {% endif %}
+                {% if desc != blank %}
+                  <p class="ev__desc">{{ desc }}</p>
+                {% endif %}
+                <span class="ev__cta">{{ section.settings.cta_label | default: 'Ver más' }}</span>
+              </div>
+            </a>
+          </article>
+
+          {% assign rendered = rendered | plus: 1 %}
+          {% if rendered >= max_items %}{% break %}{% endif %}
+        {% endfor %}
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+<style>
+.section-{{ section.id }}{
+  font-family: var(--ff);
+  margin: 80px auto;
+  max-width: 1280px;
+  padding: 0 var(--edge);
+  box-sizing: border-box;
+}
+
+/* Header */
+.section-{{ section.id }} .ev__header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:var(--vpad)var(--edge)var(--vpad);
+}
+.section-{{ section.id }} .ev__title{
+  margin:0;font-weight:800;font-size:22px;
+}
+
+/* Carrusel */
+.section-{{ section.id }} .ev__track{
+  display:grid;
+  grid-auto-flow:column;
+  grid-auto-columns:var(--card-w-mobile);
+  gap:var(--gap);
+  overflow-x:auto;
+  padding-inline:var(--edge);
+  padding-bottom:var(--vpad);
+  scroll-snap-type:x mandatory;
+}
+@media(min-width:750px){
+  .section-{{ section.id }} .ev__track{grid-auto-columns:var(--card-w-desktop);}
+}
+
+/* Tarjeta */
+.section-{{ section.id }} .ev__card{
+  background:#fff;
+  border-radius:4px;
+  overflow:hidden;
+  scroll-snap-align:start;
+  box-shadow:0 3px 8px rgba(0,0,0,0.08);
+  transition:transform .25s ease, box-shadow .25s ease;
+}
+.section-{{ section.id }} .ev__card:hover{
+  transform:translateY(-3px);
+  box-shadow:0 6px 12px rgba(0,0,0,0.12);
+}
+
+/* Imagen */
+.section-{{ section.id }} .ev__media{position:relative;width:100%;height:var(--h-img);}
+.section-{{ section.id }} .ev__img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .3s ease;}
+.section-{{ section.id }} .ev__card:hover .ev__img{transform:scale(1.03);}
+
+/* Badge semáforo */
+.section-{{ section.id }} .ev__badge{
+  position:absolute;top:12px;left:12px;
+  font-size:12px;font-weight:700;padding:6px 14px 7px 14px;
+  border-radius:999px;color:#fff;line-height:1.2;
+  display:inline-flex;align-items:center;justify-content:center;
+}
+.section-{{ section.id }} .ev__badge--futuro{background:#000;}
+.section-{{ section.id }} .ev__badge--hoy{background:#FF1051;}
+.section-{{ section.id }} .ev__badge--finalizado{background:#444;}
+.section-{{ section.id }} .ev__badge,
+.section-{{ section.id }} .ev__badge--futuro,
+.section-{{ section.id }} .ev__badge--hoy,
+.section-{{ section.id }} .ev__badge--finalizado{color:#fff!important;}
+
+/* Contenido */
+.section-{{ section.id }} .ev__content{
+  padding:16px;
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+}
+@media(min-width:750px){.section-{{ section.id }} .ev__content{padding:20px;}}
+
+/* Tipografía y jerarquía */
+.section-{{ section.id }} .ev__title-card{
+  font-size:var(--title-size);
+  font-weight:800;
+  color:var(--title-color);
+  margin:0;
+  line-height:1.25;
+}
+.section-{{ section.id }} .ev__subtitle{
+  font-size:var(--subtitle-size);
+  font-weight:600;
+  color:var(--subtitle-color);
+  margin:0;
+  line-height:1.35;
+}
+.section-{{ section.id }} .ev__desc{
+  font-size:var(--desc-size);
+  font-weight:400;
+  color:var(--desc-color);
+  margin:0 0 18px 0; /* 🔹 Más espacio debajo del texto */
+  line-height:1.55;
+}
+
+/* CTA cuadrado */
+/* CTA estilo texto */
+.section-{{ section.id }} .ev__cta {
+  display: inline-block;
+  font-family: var(--ff);
+  font-size: 13px;
+  font-weight: 600;
+  color: #000;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  background: none;
+  border: none;
+  padding: 6px 0;
+  margin-top: 12px;
+  width: max-content;
+  text-decoration: none;
+  cursor: pointer;
+  transition: color 0.25s ease, border-color 0.25s ease;
+}
+
+.section-{{ section.id }} .ev__cta:hover {
+  text-decoration: underline;
+  color: #111;
+}
+
+/* Elimina ícono de flecha (si existía) */
+.section-{{ section.id }} .ev__cta::after {
+  content: '';
+}
+
+/* Quitar subrayado global */
+.section-{{ section.id }} .ev__link,
+.section-{{ section.id }} .ev__link *{text-decoration:none!important;color:inherit;}
+</style>
+
+
+
+{% schema %}
+{
+  "name": "Hero Events Carousel",
+  "settings": [
+    { "type": "text", "id": "title", "label": "Título de la sección", "default": "Próximos eventos" },
+    { "type": "blog", "id": "blog", "label": "Blog fuente" },
+    { "type": "checkbox", "id": "future_only", "label": "Mostrar solo eventos futuros", "default": true },
+    { "type": "checkbox", "id": "show_past_badge", "label": "Mostrar badge para pasados", "default": false },
+    { "type": "text", "id": "cta_label", "label": "Texto del CTA", "default": "Ver más" },
+    { "type": "number", "id": "limit", "label": "Máximo de tarjetas", "default": 10 },
+    { "type": "range", "id": "gap", "label": "Espacio entre tarjetas (px)", "min": 8, "max": 32, "step": 1, "default": 16 },
+    { "type": "range", "id": "edge", "label": "Padding lateral (px)", "min": 0, "max": 40, "step": 1, "default": 16 },
+    { "type": "range", "id": "vpad", "label": "Padding vertical (px)", "min": 0, "max": 80, "step": 1, "default": 24 },
+    { "type": "range", "id": "card_w_mobile", "label": "Ancho de tarjeta en mobile (px)", "min": 200, "max": 300, "step": 1, "default": 240 }
+  ],
+  "presets": [{ "name": "Hero Events Carousel" }]
+}
+{% endschema %}
+}

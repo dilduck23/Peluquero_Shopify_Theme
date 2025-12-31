@@ -1,0 +1,21 @@
+# Shopify CLI
+.shopify
+
+# Node modules (si usas npm)
+node_modules/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Logs
+*.log
+
+# Config files with secrets
+config.yml

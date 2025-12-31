@@ -1,0 +1,236 @@
+{% comment %}
+  ============================================================================
+  Sección: Banners Dobles v2
+  Actualización: Añadido selector de color independiente para el título.
+  ============================================================================
+{% endcomment %}
+
+{% schema %}
+{
+  "name": "Banners Dobles",
+  "tag": "section",
+  "max_blocks": 2,
+  "settings": [
+    {
+      "type": "range",
+      "id": "section_height",
+      "label": "Altura de la sección (en vh)",
+      "min": 40,
+      "max": 100,
+      "step": 5,
+      "unit": "vh",
+      "default": 70
+    }
+  ],
+  "blocks": [
+    {
+      "type": "promo_banner",
+      "name": "Banner Publicitario",
+      "settings": [
+        {
+          "type": "image_picker",
+          "id": "image",
+          "label": "Imagen de fondo"
+        },
+        {
+          "type": "range",
+          "id": "overlay_opacity",
+          "label": "Opacidad de la capa de color",
+          "min": 0,
+          "max": 1,
+          "step": 0.1,
+          "default": 0.3
+        },
+        {
+          "type": "text",
+          "id": "heading",
+          "label": "Título",
+          "default": "TÍTULO DEL BANNER"
+        },
+        {
+          "type": "color",
+          "id": "heading_color",
+          "label": "Color del Título",
+          "default": "#FFFFFF"
+        },
+        {
+          "type": "text",
+          "id": "subheading",
+          "label": "Subtítulo",
+          "default": "Descripción corta de la promoción"
+        },
+        {
+          "type": "text",
+          "id": "button_text",
+          "label": "Texto del botón",
+          "default": "LEARN MORE"
+        },
+        {
+          "type": "url",
+          "id": "button_link",
+          "label": "Enlace del botón"
+        },
+        {
+          "type": "header",
+          "content": "Estilos del Banner"
+        },
+        {
+          "type": "color",
+          "id": "text_color",
+          "label": "Color del Subtítulo y Botón",
+          "default": "#FFFFFF"
+        },
+        {
+          "type": "color",
+          "id": "button_bg_hover",
+          "label": "Color de fondo del botón (al pasar ratón)",
+          "default": "#FFFFFF"
+        },
+        {
+          "type": "color",
+          "id": "button_text_hover",
+          "label": "Color del texto del botón (al pasar ratón)",
+          "default": "#000000"
+        }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "Banners Dobles",
+      "blocks": [
+        { "type": "promo_banner" },
+        { "type": "promo_banner" }
+      ]
+    }
+  ]
+}
+{% endschema %}
+
+<style>
+  .double-banner__grid-{{ section.id }} {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0;
+  }
+  .promo-banner {
+    position: relative;
+    overflow: hidden;
+    min-height: {{ section.settings.section_height }}vh;
+    display: flex;
+    align-items: center; /* Centra verticalmente el contenido */
+  }
+  .promo-banner__link {
+    display: contents;
+  }
+  .promo-banner__media {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    z-index: 1;
+    transition: transform 0.6s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  }
+  .promo-banner:hover .promo-banner__media {
+    transform: scale(1.05);
+  }
+  .promo-banner__overlay {
+    position: absolute;
+    inset: 0;
+    background-color: #000;
+    z-index: 2;
+  }
+  .promo-banner__content {
+    position: relative;
+    z-index: 3;
+    padding: 40px 60px;
+    max-width: 450px;
+    color: var(--text-color);
+  }
+  .promo-banner__heading {
+    font-size: 32px;
+    font-weight: bold;
+    line-height: 1.2;
+    margin: 0 0 1rem;
+    text-transform: uppercase;
+    color: var(--heading-color); /* <-- Usa la nueva variable de color */
+  }
+  .promo-banner__subheading {
+    font-size: 16px;
+    line-height: 1.5;
+    margin: 0 0 1.5rem;
+  }
+  .promo-banner__button {
+    display: inline-block;
+    text-decoration: none;
+    padding: 10px 25px;
+    font-size: 14px;
+    font-weight: bold;
+    text-transform: uppercase;
+    border: 2px solid var(--text-color);
+    color: var(--text-color);
+    background-color: transparent;
+    transition: background-color 0.3s, color 0.3s;
+  }
+  .promo-banner__button:hover {
+    background-color: var(--button-bg-hover);
+    color: var(--button-text-hover);
+    border-color: var(--button-bg-hover);
+  }
+
+  /* Responsive */
+  @media screen and (max-width: 991px) {
+    .double-banner__grid-{{ section.id }} {
+      grid-template-columns: 1fr; /* Apila las columnas */
+    }
+    .promo-banner {
+      min-height: 60vh;
+    }
+    .promo-banner__content {
+      padding: 30px;
+    }
+  }
+</style>
+
+<div class="double-banner__grid-{{ section.id }}">
+  {% for block in section.blocks %}
+    <a href="{{ block.settings.button_link | default: '#' }}" class="promo-banner__link">
+      <div class="promo-banner" 
+           style="--heading-color: {{ block.settings.heading_color }};
+                  --text-color: {{ block.settings.text_color }};
+                  --button-bg-hover: {{ block.settings.button_bg_hover }};
+                  --button-text-hover: {{ block.settings.button_text_hover }};" 
+           {{ block.shopify_attributes }}>
+        
+        {% if block.settings.image != blank %}
+          <img 
+            class="promo-banner__media"
+            src="{{ block.settings.image | image_url: width: 1200 }}"
+            alt="{{ block.settings.image.alt | default: block.settings.heading }}"
+            loading="lazy"
+            width="{{ block.settings.image.width }}"
+            height="{{ block.settings.image.height }}"
+          >
+        {% else %}
+          <div style="background-color: #f5f5f5; width:100%; height:100%; position:absolute;"></div>
+        {% endif %}
+        
+        <div class="promo-banner__overlay" style="opacity: {{ block.settings.overlay_opacity }};"></div>
+        
+        <div class="promo-banner__content">
+          {% if block.settings.heading != blank %}
+            <h2 class="promo-banner__heading">{{ block.settings.heading }}</h2>
+          {% endif %}
+          {% if block.settings.subheading != blank %}
+            <p class="promo-banner__subheading">{{ block.settings.subheading }}</p>
+          {% endif %}
+          {% if block.settings.button_text != blank %}
+            <span class="promo-banner__button">{{ block.settings.button_text }}</span>
+          {% endif %}
+        </div>
+      </div>
+    </a>
+  {% endfor %}
+</div>

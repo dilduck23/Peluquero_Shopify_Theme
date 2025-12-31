@@ -1,0 +1,137 @@
+{% assign featured_media = product.selected_or_first_available_variant.featured_media
+  | default: product.featured_media
+%}
+{% assign total_media = product.media.size %}
+
+<div class="sephi-gallery-wrapper">
+  {% comment %} --- A. MINIATURAS LATERALES (PC - LÍMITE 4) --- {% endcomment %}
+  <div class="sephi-thumbnails-side-wrapper">
+    <div class="sephi-thumbnails-container custom-scrollbar">
+      {% for media in product.media limit: 4 %}
+        <div
+          class="sephi-thumbnail-item {% if media == featured_media %}is-active{% endif %}"
+          data-target-id="media-{{ media.id }}"
+          data-index="{{ forloop.index0 }}"
+        >
+          <img
+            src="{{ media.preview_image | image_url: width: 150, height: 150, crop: 'center' }}"
+            alt="{{ media.alt | escape }}"
+            width="150"
+            height="150"
+            loading="lazy"
+          >
+        </div>
+      {% endfor %}
+    </div>
+
+    {% comment %} BOTÓN "VER TODAS" (Solo si hay más de 4) {% endcomment %}
+    {% if total_media > 4 %}
+      <button class="sephi-view-all-btn" type="button">Ver Todas las {{ total_media }}</button>
+    {% endif %}
+  </div>
+
+  {% comment %} --- B. IMAGEN PRINCIPAL (CANVAS) --- {% endcomment %}
+  <div class="sephi-main-media-wrapper" style="position: relative; flex: 1;">
+    {% comment %} DOTS (MÓVIL) {% endcomment %}
+    {% if total_media > 1 %}
+      <div class="sephi-gallery-dots" data-total-media="{{ total_media }}">
+        {% assign dot_count = total_media %}
+        {% if total_media > 5 %}{% assign dot_count = 5 %}{% endif %}
+        {% for i in (1..dot_count) %}
+          <span class="gallery-dot {% if forloop.first %}active{% endif %}"></span>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    <div class="sephi-main-media-container hide-scrollbar cursor-zoom-in">
+      {% for media in product.media %}
+        <div
+          class="sephi-main-media-item"
+          id="media-{{ media.id }}"
+          data-media-type="{{ media.media_type }}"
+          data-index="{{ forloop.index0 }}"
+        >
+          {% case media.media_type %}
+            {% when 'image' %}
+              <img
+                src="{{ media | image_url: width: 1200 }}"
+                alt="{{ media.alt | escape }}"
+                loading="{% unless media == featured_media %}lazy{% endunless %}"
+                width="{{ media.width }}"
+                height="{{ media.height }}"
+              >
+            {% when 'external_video' %}
+              <div class="video-wrapper">{{ media | external_video_tag: class: 'video-element' }}</div>
+            {% when 'video' %}
+              <div class="video-wrapper">
+                {{ media | video_tag: controls: true, loop: true, class: 'video-element' }}
+              </div>
+            {% when 'model' %}
+              <div class="model-wrapper">{{ media | model_viewer_tag }}</div>
+          {% endcase %}
+        </div>
+      {% endfor %}
+    </div>
+
+    {% comment %} FLECHAS NORMALES {% endcomment %}
+    <button class="sephi-arrow prev-arrow" aria-label="Previous">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+        <polyline points="15 18 9 12 15 6"></polyline>
+      </svg>
+    </button>
+    <button class="sephi-arrow next-arrow" aria-label="Next">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+        <polyline points="9 18 15 12 9 6"></polyline>
+      </svg>
+    </button>
+  </div>
+</div>
+
+{% comment %}
+  =========================================
+  C. POP-UP MODAL (OCULTO POR DEFECTO)
+  =========================================
+{% endcomment %}
+<div id="SephiModal" class="sephi-modal" aria-hidden="true">
+  <div class="sephi-modal-content">
+    {% comment %} HEADER MODAL {% endcomment %}
+    <div class="sephi-modal-header">
+      <h3 class="modal-product-title">{{ product.title }}</h3>
+      <button class="sephi-modal-close" aria-label="Close">✕</button>
+    </div>
+
+    {% comment %} MAIN IMAGE MODAL {% endcomment %}
+    <div class="sephi-modal-main-stage">
+      <button class="modal-arrow modal-prev">
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1">
+          <polyline points="15 18 9 12 15 6"></polyline>
+        </svg>
+      </button>
+
+      <div class="sephi-modal-image-container">
+        <img id="modal-main-image" src="" alt="">
+      </div>
+
+      <button class="modal-arrow modal-next">
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1">
+          <polyline points="9 18 15 12 9 6"></polyline>
+        </svg>
+      </button>
+    </div>
+
+    {% comment %} FOOTER STRIP (TODAS LAS FOTOS) {% endcomment %}
+    <div class="sephi-modal-strip-wrapper">
+      <div class="sephi-modal-strip">
+        {% for media in product.media %}
+          <div
+            class="modal-strip-item"
+            data-index="{{ forloop.index0 }}"
+            data-large-src="{{ media | image_url: width: 2000 }}"
+          >
+            <img src="{{ media.preview_image | image_url: width: 100, height: 100, crop: 'center' }}" alt="">
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>

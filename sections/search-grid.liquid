@@ -1,0 +1,646 @@
+{% comment %}
+Resultados de búsqueda 3xN con:
+- Barra de búsqueda con autosuggest (Poppins, negro)
+- Filtros (tipo, marca, precio, promos)
+- Ordenar por
+- Grid 3xN (2 cols en mobile) + "Ver más"
+- Hover segunda imagen
+- Badges: auto % OFF (metafield), promo_badge, SALE por compare_at
+- Boost por SKU (client-side)
+{% endcomment %}
+
+{%- liquid
+  assign max_render = section.settings.max_render | default: 300
+  assign batch_size = section.settings.batch_size | default: 45
+  assign q = search.terms | default: ''
+-%}
+
+<section class="cgrid section-{{ section.id }}" data-batch="{{ batch_size }}">
+  <div class="cgrid__wrap">
+    <!-- Header -->
+    <header class="cgrid__header">
+      <div class="cgrid__head-left">
+        <h2 class="cgrid__h2">{{ section.settings.title | default: 'Resultados' }}</h2>
+        <div class="cgrid__sub rte">
+          {{ section.settings.subtitle | default: 'Escribe para buscar productos por nombre, marca o <b>SKU</b>.' }}
+        </div>
+      </div>
+
+      <div class="cgrid__head-right">
+        <label class="cgrid__sort" for="sort-{{ section.id }}">Ordenar por</label>
+        <select id="sort-{{ section.id }}" class="cgrid__sort-select" aria-label="Ordenar por">
+          <option value="relevance" selected>Relevancia</option>
+          <option value="best-selling">Más vendidos</option>
+          <option value="rating">Más valorados</option>
+          <option value="price-asc">Precio de menor a mayor</option>
+          <option value="price-desc">Precio de mayor a menor</option>
+          <option value="newest">Nuevos</option>
+        </select>
+        <button class="cgrid__filters-toggle" type="button" id="flt-toggle-{{ section.id }}">Filtros</button>
+      </div>
+    </header>
+
+    <!-- Barra de búsqueda -->
+    <div class="sbar">
+      <form class="sbar__form" action="{{ routes.search_url }}" method="get" role="search">
+        <input class="sbar__input" id="sbar-{{ section.id }}" type="search" name="q"
+               value="{{ q | escape }}" placeholder="{{ section.settings.placeholder | default: 'Busca por nombre, marca o SKU' }}"
+               autocomplete="off" aria-label="Buscar" />
+        <input type="hidden" name="type" value="product" />
+        <button class="sbar__btn" type="submit" aria-label="Buscar">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2" fill="none"/><line x1="16.5" y1="16.5" x2="21" y2="21" stroke="currentColor" stroke-width="2"/></svg>
+        </button>
+      </form>
+      <div class="sbar__suggest" id="sugg-{{ section.id }}" hidden></div>
+    </div>
+
+    <!-- Filtros (sidebar desktop) -->
+    <aside class="cgrid__filters" aria-label="Filtros">
+      <div class="flt__group" data-filter-group="type">
+        <button class="flt__title" type="button" data-acc>Categoría</button>
+        <div class="flt__body" id="flt-type-{{ section.id }}"></div>
+      </div>
+      <div class="flt__group" data-filter-group="price">
+        <button class="flt__title" type="button" data-acc>Precio</button>
+        <div class="flt__body">
+          <label><input type="checkbox" value="lt10"> Menos de $10</label>
+          <label><input type="checkbox" value="10to30"> $10 a $30</label>
+          <label><input type="checkbox" value="30to50"> $30 a $50</label>
+          <label><input type="checkbox" value="gt50"> Más de $50</label>
+        </div>
+      </div>
+      <div class="flt__group" data-filter-group="vendor">
+        <button class="flt__title" type="button" data-acc>Marca</button>
+        <div class="flt__body" id="flt-vendor-{{ section.id }}"></div>
+      </div>
+      <div class="flt__group" data-filter-group="promo">
+        <button class="flt__title" type="button" data-acc>Promo</button>
+        <div class="flt__body">
+          <label><input type="checkbox" value="on-sale"> En oferta</label>
+        </div>
+      </div>
+      <button class="flt__clear" type="button" id="flt-clear-{{ section.id }}">Limpiar filtros</button>
+    </aside>
+
+    <!-- Resultados -->
+    {% paginate search.results by max_render %}
+    <div class="cgrid__content">
+      <div class="cgrid__grid" data-grid="{{ section.id }}" role="list">
+        {% for item in search.results %}
+          {% if item.object_type == 'product' %}
+            {%- assign product = item -%}
+            {%- assign v = product.selected_or_first_available_variant -%}
+
+            {%- comment %} ===== Variables de precio y promo (todo paso a paso para evitar errores Liquid) ===== {% endcomment -%}
+            {%- assign price_cents = v.price -%}
+            {%- assign compare_cents = v.compare_at_price | default: 0 -%}
+
+            {%- assign auto_raw_val = product.metafields.custom.auto_discount_percent.value | default: product.metafields.custom.auto_discount_percent -%}
+            {%- assign auto_raw_str = auto_raw_val | default: '0' | replace: ',', '.' -%}
+            {%- assign auto_pct_num = auto_raw_str | plus: 0 -%}
+
+            {%- assign has_auto = false -%}
+            {%- if auto_pct_num > 0 -%}{%- assign has_auto = true -%}{%- endif -%}
+
+            {%- assign hundred_minus = 100 | minus: auto_pct_num -%}
+            {%- assign auto_discounted_cents = price_cents | times: hundred_minus | divided_by: 100 -%}
+
+            {%- assign current_cents = price_cents -%}
+            {%- if has_auto -%}{%- assign current_cents = auto_discounted_cents -%}{%- endif -%}
+
+            {%- comment %} Compare a mostrar (ANTES): si hay auto %, ANTES = price; else si hay compare_at > price => ANTES = compare_at {% endcomment -%}
+            {%- assign before_cents = 0 -%}
+            {%- if has_auto -%}
+              {%- assign before_cents = price_cents -%}
+            {%- elsif compare_cents > price_cents -%}
+              {%- assign before_cents = compare_cents -%}
+            {%- endif -%}
+
+            {%- comment %} Badge de promo {% endcomment -%}
+            {%- assign promo_badge = product.metafields.custom.promo_badge.value | default: product.metafields.custom.promo_badge -%}
+            {%- assign promo_badge_desc = product.metafields.custom.promo_badge_desc.value | default: product.metafields.custom.promo_badge_desc -%}
+            {%- assign badge_text = '' -%}
+            {%- if has_auto -%}
+              {%- assign pct_round = auto_pct_num | round -%}
+              {%- assign badge_text = pct_round | append: ' % OFF' -%}
+            {%- elsif promo_badge != blank -%}
+              {%- assign badge_text = promo_badge -%}
+            {%- elsif compare_cents > price_cents -%}
+              {%- assign badge_text = 'SALE' -%}
+            {%- endif -%}
+
+            {%- comment %} Buckets / flags {% endcomment -%}
+            {%- assign price_num = price_cents | divided_by: 100.0 -%}
+            {%- assign price_bucket = 'gt50' -%}
+            {%- if price_num < 10 -%}{%- assign price_bucket = 'lt10' -%}
+            {%- elsif price_num >= 10 and price_num <= 30 -%}{%- assign price_bucket = '10to30' -%}
+            {%- elsif price_num > 30 and price_num <= 50 -%}{%- assign price_bucket = '30to50' -%}{%- endif -%}
+            {%- assign availability = 0 -%}{% unless v.available %}{% assign availability = 1 %}{% endunless %}
+
+            {%- comment %} SKUs concatenadas para boost {% endcomment -%}
+            {%- assign all_skus = '' -%}
+            {%- for vv in product.variants -%}
+              {%- if vv.sku != blank -%}
+                {%- assign all_skus = all_skus | append: vv.sku | append: '|' -%}
+              {%- endif -%}
+            {%- endfor -%}
+
+            <article class="cgrid__card"
+              data-type="{{ product.type | escape }}"
+              data-vendor="{{ product.vendor | escape }}"
+              data-price="{{ price_num }}"
+              data-price-bucket="{{ price_bucket }}"
+              data-onsale="{% if compare_cents > price_cents or has_auto %}true{% else %}false{% endif %}"
+              data-available="{{ availability }}"
+              data-created="{{ product.created_at | date: '%s' }}"
+              data-skus="{{ all_skus | downcase | escape }}"
+              role="listitem">
+
+              <a class="cgrid__link" href="{{ product.url }}">
+
+                {%- assign has_second = false -%}
+{%- if product.images.size > 1 -%}
+  {%- assign has_second = true -%}
+{%- endif -%}
+
+<div class="cgrid__media{% if has_second %} has-second{% endif %}">
+                  {% if badge_text != blank %}
+                    <span class="cgrid__badge" {% if promo_badge_desc != blank %}title="{{ promo_badge_desc | escape }}"{% endif %}>
+                      {{ badge_text }}
+                    </span>
+                  {% endif %}
+
+                  {% if product.featured_image %}
+                    {{ product.featured_image
+                      | image_url: width: 700
+                      | image_tag: loading: 'lazy', class: 'cgrid__img cgrid__img--primary', alt: product.featured_image.alt | default: product.title }}
+                    {% if product.images.size > 1 %}
+                      {{ product.images[1]
+                        | image_url: width: 700
+                        | image_tag: loading: 'lazy', class: 'cgrid__img cgrid__img--secondary', alt: product.images[1].alt | default: product.title }}
+                    {% endif %}
+                  {% else %}
+                    <div class="cgrid__ph"></div>
+                  {% endif %}
+                </div>
+
+                <div class="cgrid__body">
+                  <div class="cgrid__brand">{{ product.vendor }}</div>
+                  <h3 class="cgrid__title">{{ product.title }}</h3>
+
+                  <div class="cgrid__price">
+                    {% if before_cents > 0 %}
+                      <span class="cgrid__price-compare">{{ before_cents | money }}</span>
+                    {% endif %}
+                    <span class="cgrid__price-current">{{ current_cents | money }}</span>
+                  </div>
+                </div>
+              </a>
+            </article>
+          {% endif %}
+        {% endfor %}
+      </div>
+
+      <!-- Footer -->
+      <div class="cgrid__footer">
+        <div class="cgrid__count" id="count-{{ section.id }}"></div>
+        <button class="load-more-btn load-more-btn--ghost" id="load-more-{{ section.id }}" aria-label="Ver más productos">Ver más productos</button>
+      </div>
+    </div>
+    {% endpaginate %}
+  </div>
+
+  <!-- Drawer Mobile -->
+  <div class="filters-drawer" id="drawer-{{ section.id }}" aria-hidden="true">
+    <div class="filters-drawer__panel" role="dialog" aria-label="Filtrar y ordenar">
+      <div class="filters-drawer__header">
+        <span>Filtrar & Ordenar</span>
+        <button class="filters-drawer__close" type="button" id="drawer-close-{{ section.id }}" aria-label="Cerrar">×</button>
+      </div>
+      <div class="filters-drawer__content">
+        <div class="drawer-groups" id="drawer-groups-{{ section.id }}"></div>
+      </div>
+      <div class="filters-drawer__footer">
+        <button class="filters-drawer__clear" type="button" id="drawer-clear-{{ section.id }}">Limpiar todo</button>
+        <button class="filters-drawer__apply" type="button" id="drawer-apply-{{ section.id }}">Mostrar resultados</button>
+      </div>
+    </div>
+    <div class="filters-drawer__overlay" id="drawer-overlay-{{ section.id }}"></div>
+  </div>
+</section>
+
+{% schema %}
+{
+  "name": "Resultados búsqueda",
+  "templates": ["search"],
+  "settings": [
+    { "type": "text", "id": "title", "label": "Título", "default": "Búsqueda" },
+    { "type": "richtext", "id": "subtitle", "label": "Subtítulo", "default": "<p>Escribe para buscar productos por nombre, marca o <b>SKU</b>.</p>" },
+    { "type": "text", "id": "placeholder", "label": "Placeholder buscador", "default": "Busca por nombre, marca o SKU" },
+
+    { "type": "header", "content": "Carga progresiva" },
+    { "type": "range", "id": "batch_size", "label": "Tamaño del lote (3xN)", "min": 15, "max": 90, "step": 15, "default": 45 },
+    { "type": "range", "id": "max_render", "label": "Productos máximos a renderizar", "min": 60, "max": 600, "step": 60, "default": 300 }
+  ],
+  "presets": [{ "name": "Resultados búsqueda" }]
+}
+{% endschema %}
+
+
+<style>
+.section-{{ section.id }}{
+  max-width:1280px;margin:32px auto;padding:0 16px;
+  font-family:'Poppins', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Arial;
+}
+
+/* Layout general */
+.cgrid__wrap{display:grid;grid-template-columns:280px 1fr;gap:24px;align-items:start}
+.cgrid__header{grid-column:1/-1;display:flex;justify-content:space-between;gap:16px;margin-bottom:12px}
+.cgrid__h2{margin:0;font-weight:800;font-size:24px}
+.cgrid__sub{color:#475569}
+
+/* Sort + botón */
+.cgrid__sort{margin-right:8px;color:#111;font-weight:700}
+.cgrid__sort-select{border:1px solid #e5e7eb;border-radius:12px;padding:10px 12px;font-family:'Poppins',sans-serif;min-height:44px}
+.cgrid__filters-toggle{display:none;border:1px solid #e5e7eb;border-radius:999px;padding:8px 12px;background:#fff;margin-left:8px;font-family:'Poppins',sans-serif;font-weight:600}
+
+/* Search bar */
+.sbar{grid-column:1/-1;margin:6px 0 10px; position: relative;}
+.sbar__form{position:relative;display:flex;gap:8px;max-width:640px}
+.sbar__input{flex:1;border:1px solid #e5e7eb;border-radius:12px;padding:10px 12px;min-height:44px;font-family:'Poppins',sans-serif}
+.sbar__btn{border:1px solid #e5e7eb;border-radius:12px;background:#fff;padding:0 12px;display:flex;align-items:center;gap:6px;cursor:pointer}
+
+/* Autosuggest negro / Poppins y alineado */
+.sbar__suggest{
+  position:absolute; top:calc(100% + 6px); left:0; width:100%;
+  background:#fff;border:1px solid #e5e7eb;border-radius:14px;z-index:1000;
+  max-height:380px; overflow-y:auto; box-shadow:0 10px 24px rgba(0,0,0,.08)
+}
+.sugg__group{padding:8px 0}
+.sugg__title{padding:8px 12px;color:#64748b;font-size:12px;text-transform:uppercase;font-weight:700}
+.sugg__item{padding:10px 12px;display:flex;gap:10px;align-items:center;cursor:pointer;color:#111;text-decoration:none}
+.sugg__item:hover{background:#f3f4f6}
+.sugg__img{width:48px;height:48px;object-fit:contain;border-radius:8px;background:#fff;border:1px solid #f1f5f9}
+.sbar__suggest, .sbar__suggest *{font-family:'Poppins', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Arial !important; color:#111 !important;}
+
+/* Sidebar filtros */
+.cgrid__filters{border:1px solid #e5e7eb;border-radius:12px;padding:14px;background:#fff;position:static}
+.cgrid__filters *{font-family:'Poppins',sans-serif}
+.flt__group{border-bottom:1px solid #f1f5f9;padding:8px 0}
+.flt__group:last-child{border-bottom:none}
+.flt__title{width:100%;text-align:left;font-weight:700;background:none;border:none;padding:8px 0;cursor:pointer;position:relative}
+.flt__title::after{content:"▾";position:absolute;right:0;top:50%;transform:translateY(-50%) rotate(-90deg);font-size:12px;color:#111}
+.flt__title.is-open::after{transform:translateY(-50%) rotate(0deg)}
+.flt__group.is-hidden{display:none}
+.flt__body{display:none;flex-direction:column;gap:6px;padding:4px 0}
+.flt__body.is-open{display:flex}
+.flt__body label{display:flex;gap:8px;align-items:center;font-size:14px}
+.flt__clear{margin-top:10px;border:1px solid #e5e7eb;border-radius:10px;padding:8px 12px;background:#fff;cursor:pointer}
+
+/* Grid 3xN */
+.cgrid__content{grid-column:2}
+.cgrid__grid{display:grid;gap:16px;grid-template-columns:repeat(3,1fr)}
+.cgrid__card{background:#fff;border:1px solid #f1f5f9;border-radius:14px;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.06);transition:transform .2s,box-shadow .2s}
+.cgrid__card:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(0,0,0,.10)}
+.cgrid__link{text-decoration:none;color:inherit;display:block}
+.cgrid__media{position:relative;width:100%;aspect-ratio:1/1;background:#fff;overflow:hidden}
+.cgrid__img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transition:opacity .25s ease}
+.cgrid__img--secondary{opacity:0}
+
+.cgrid__ph{width:100%;height:100%;background:#f8fafc}
+.cgrid__badge{position:absolute;top:10px;left:10px;background:#111;color:#fff;font-weight:800;border-radius:999px;padding:6px 10px;font-size:12px}
+.cgrid__body{padding:10px 12px}
+.cgrid__brand{font-size:12px;color:#64748b;font-weight:700;text-transform:uppercase}
+.cgrid__title{font-size:14px;margin:6px 0 4px;font-weight:400;line-height:1.25}
+.cgrid__price{display:flex;align-items:baseline;gap:8px}
+.cgrid__price-compare{text-decoration:line-through;color:#94a3b8;font-weight:600}
+.cgrid__price-current{font-weight:800}
+
+/* Footer */
+.cgrid__footer{display:flex;flex-direction:column;align-items:center;gap:10px;margin:24px 0 8px}
+.cgrid__count{font-size:12px;color:#64748b}
+.load-more-btn{background:none;border:none;cursor:pointer;font-weight:600;font-family:'Poppins',sans-serif}
+.load-more-btn--ghost{color:#111;text-decoration:none}
+.load-more-btn--ghost:hover{text-decoration:underline}
+
+/* Mobile: filtros a la IZQ, ordenar negro */
+@media(max-width:1024px){
+  .cgrid__wrap{grid-template-columns:1fr}
+  .cgrid__filters{display:none}
+  .cgrid__content{grid-column:auto}
+  .cgrid__grid{grid-template-columns:repeat(2,1fr)}
+  .cgrid__filters-toggle{display:inline-flex}
+
+  .cgrid__header{
+    display:grid;
+    grid-template-columns:1fr;
+    grid-template-areas:
+      "title"
+      "sub"
+      "sort"
+      "filters";
+    gap:10px;align-items:start;margin-bottom:12px
+  }
+  .cgrid__head-left{grid-area:title}
+  .cgrid__sub{grid-area:sub}
+  .cgrid__head-right{grid-area:sort;display:flex;flex-direction:column;align-items:flex-start;row-gap:4px}
+  .cgrid__sort{color:#111;font-weight:700;margin:0}
+  .cgrid__filters-toggle{grid-area:filters;justify-self:start}
+}
+
+/* Drawer Mobile */
+.filters-drawer{position:fixed;inset:0;display:none;z-index:9999}
+.filters-drawer.is-open{display:block}
+.filters-drawer__overlay{position:absolute;inset:0;background:rgba(0,0,0,.4)}
+.filters-drawer__panel{
+  position:absolute;left:0;right:0;bottom:0;height:85vh;max-height:680px;background:#fff;
+  border-top-left-radius:16px;border-top-right-radius:16px;display:flex;flex-direction:column;transform:translateY(100%);transition:transform .25s ease
+}
+.filters-drawer.is-open .filters-drawer__panel{transform:translateY(0)}
+.filters-drawer__header{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid #eee;font-weight:700}
+.filters-drawer__close{background:none;border:none;font-size:22px;cursor:pointer}
+.filters-drawer__content{flex:1;overflow:auto;padding:8px 16px}
+.filters-drawer__footer{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:12px 16px;border-top:1px solid #eee;background:#fff}
+.filters-drawer__clear{background:none;border:none;text-decoration:underline;cursor:pointer}
+.filters-drawer__apply{flex:1;border:none;border-radius:999px;padding:12px 16px;background:#111;color:#fff;font-weight:700;cursor:pointer}
+
+/* iOS-safe select */
+.cgrid__sort-select{
+  -webkit-appearance:none;appearance:none;background:#fff url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none'><path d='M6 8l4 4 4-4' stroke='%23111' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/></svg>") no-repeat right 10px center;background-size:14px 14px
+}
+@supports (-webkit-touch-callout:none){
+  .cgrid__sort-select{box-shadow:none !important;background-color:#fff !important}
+}
+
+/* Poppins en drawer */
+.filters-drawer, .filters-drawer *{font-family:'Poppins', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Arial !important}
+
+/* FIX: badge por delante de la imagen en las cards de resultados */
+.section-{{ section.id }} .cgrid__media { position: relative; }
+.section-{{ section.id }} .cgrid__img { position: absolute; inset: 0; z-index: 1; }
+.section-{{ section.id }} .cgrid__img--secondary { z-index: 1; }
+.section-{{ section.id }} .cgrid__badge {
+  position: absolute;
+  top: 10px; left: 10px;
+  z-index: 5;           /* por encima de las imágenes */
+  pointer-events: none; /* no bloquea clics al producto */
+}
+/* Estado base */
+.section-{{ section.id }} .cgrid__img--primary{opacity:1}
+.section-{{ section.id }} .cgrid__img--secondary{opacity:0}
+
+/* Solo swapea si existe segunda imagen */
+.section-{{ section.id }} .cgrid__media.has-second:hover .cgrid__img--primary{opacity:0}
+.section-{{ section.id }} .cgrid__media.has-second:hover .cgrid__img--secondary{opacity:1}
+
+/* Blindaje extra por si queda algún hover global en el tema */
+.section-{{ section.id }} .cgrid__media:not(.has-second):hover .cgrid__img--primary{opacity:1}
+.section-{{ section.id }} .cgrid__media:not(.has-second):hover .cgrid__img--secondary{opacity:0}
+
+
+</style>
+
+<script>
+(function(){
+  const sec = document.querySelector('.section-{{ section.id }}');
+  if(!sec) return;
+
+  const grid = sec.querySelector('[data-grid]');
+  const sortSel = sec.querySelector('#sort-{{ section.id }}');
+  const clearBtn = sec.querySelector('#flt-clear-{{ section.id }}');
+  const countEl = sec.querySelector('#count-{{ section.id }}');
+  const loadMoreBtn = sec.querySelector('#load-more-{{ section.id }}');
+
+  const qInput = sec.querySelector('#sbar-{{ section.id }}');
+  const suggBox = sec.querySelector('#sugg-{{ section.id }}');
+  const batch = parseInt(sec.dataset.batch || '45', 10);
+
+  let allCards = Array.from(grid.querySelectorAll('.cgrid__card'));
+  let loaded = batch;
+
+  /* ==== Build filter options desde grid ==== */
+  const types = new Set(), vendors = new Set(); let hasPromo = false;
+  allCards.forEach(c=>{
+    if(c.dataset.type) types.add(c.dataset.type);
+    if(c.dataset.vendor) vendors.add(c.dataset.vendor);
+    if(c.dataset.onsale === 'true') hasPromo = true;
+  });
+
+  const renderOptions = (root, set) => {
+    if(!root) return;
+    if(set.size===0){ root.closest('.flt__group')?.classList.add('is-hidden'); return; }
+    [...set].sort((a,b)=>a.localeCompare(b)).forEach(txt=>{
+      const label = document.createElement('label');
+      label.innerHTML = `<input type="checkbox" value="${txt.replace(/"/g,'&quot;')}"> ${txt}`;
+      root.appendChild(label);
+    });
+  };
+  renderOptions(sec.querySelector('#flt-type-{{ section.id }}'), types);
+  renderOptions(sec.querySelector('#flt-vendor-{{ section.id }}'), vendors);
+  if(!hasPromo) sec.querySelector('[data-filter-group="promo"]')?.classList.add('is-hidden');
+
+  /* Accordions abiertos por defecto */
+  sec.querySelectorAll('[data-acc]').forEach(btn=>{
+    const body = btn.nextElementSibling;
+    body?.classList.add('is-open');
+    btn.classList.add('is-open');
+    btn.addEventListener('click', ()=>{
+      body?.classList.toggle('is-open');
+      btn.classList.toggle('is-open');
+    });
+  });
+
+  /* Helpers */
+  const checked = sel => Array.from(sec.querySelectorAll(`${sel} input:checked`)).map(x=>x.value);
+
+  function applyFilters(){
+    const selTypes = checked('[data-filter-group="type"]');
+    const selVendors = checked('[data-filter-group="vendor"]');
+    const selPrice = checked('[data-filter-group="price"]');
+    const promoOn = sec.querySelector('[data-filter-group="promo"] input:checked')?.value === 'on-sale';
+
+    allCards.forEach(card=>{
+      let vis = true;
+      if(selTypes.length) vis = selTypes.includes(card.dataset.type);
+      if(vis && selVendors.length) vis = selVendors.includes(card.dataset.vendor);
+      if(vis && selPrice.length) vis = selPrice.includes(card.dataset.priceBucket);
+      if(vis && promoOn) vis = card.dataset.onsale === 'true';
+      card.dataset.filtered = vis ? '1' : '0';
+    });
+  }
+
+  function applySort(){
+    const val = sortSel.value;
+    const visible = allCards.filter(c => c.dataset.filtered !== '0');
+
+    const num = (el, key) => parseFloat(el.dataset[key] || '0');
+    visible.sort((a,b)=>{
+      let cmp = 0;
+      if(val === 'price-asc') cmp = num(a,'price') - num(b,'price');
+      else if(val === 'price-desc') cmp = num(b,'price') - num(a,'price');
+      else if(val === 'newest') cmp = parseInt(b.dataset.created) - parseInt(a.dataset.created);
+      else if(val === 'rating') cmp = (parseFloat(b.dataset.rating||'0')) - (parseFloat(a.dataset.rating||'0'));
+      else cmp = 0;
+      if(cmp===0) cmp = parseInt(a.dataset.available) - parseInt(b.dataset.available);
+      return cmp;
+    });
+
+    const frag = document.createDocumentFragment();
+    visible.forEach(c=>frag.appendChild(c));
+    grid.appendChild(frag);
+    visible.filter(c=>c.dataset.available==='1').forEach(c=>grid.appendChild(c));
+  }
+
+  function updateCount(){
+    const totalVisible = allCards.filter(c => c.dataset.filtered !== '0').length;
+    const showing = Math.min(loaded, totalVisible);
+    countEl.textContent = `${showing} de ${totalVisible} productos`;
+    loadMoreBtn.hidden = showing >= totalVisible;
+  }
+
+  function showSlice(){
+    const visible = allCards.filter(c => c.dataset.filtered !== '0');
+    let shown = 0;
+    visible.forEach(c=>{
+      if(shown < loaded){ c.hidden = false; shown++; }
+      else c.hidden = true;
+    });
+    allCards.filter(c => c.dataset.filtered === '0').forEach(c=> c.hidden = true);
+    updateCount();
+  }
+
+  function refresh(){
+    applyFilters();
+    applySort();
+    loaded = batch;
+    showSlice();
+  }
+
+  /* Init */
+  allCards.forEach(c => { c.dataset.filtered = '1'; });
+  refresh();
+
+  /* Listeners */
+  sortSel.addEventListener('change', refresh);
+  clearBtn.addEventListener('click', ()=>{
+    sec.querySelectorAll('.cgrid__filters input[type="checkbox"]').forEach(i=> i.checked = false);
+    refresh();
+  });
+  sec.querySelectorAll('.cgrid__filters input[type="checkbox"]').forEach(i=> i.addEventListener('change', refresh));
+  loadMoreBtn.addEventListener('click', ()=>{ loaded += batch; showSlice(); });
+
+  /* ==== Drawer Mobile ==== */
+  const toggleBtn = sec.querySelector('#flt-toggle-{{ section.id }}');
+  const drawer = sec.querySelector('#drawer-{{ section.id }}');
+  const drawerClose = sec.querySelector('#drawer-close-{{ section.id }}');
+  const drawerOverlay = sec.querySelector('#drawer-overlay-{{ section.id }}');
+  const drawerClear = sec.querySelector('#drawer-clear-{{ section.id }}');
+  const drawerApply = sec.querySelector('#drawer-apply-{{ section.id }}');
+  const drawerGroups = sec.querySelector('#drawer-groups-{{ section.id }}');
+
+  function buildDrawer(){
+    drawerGroups.innerHTML = '';
+    sec.querySelectorAll('.cgrid__filters .flt__group:not(.is-hidden)').forEach(group=>{
+      const clone = group.cloneNode(true);
+      clone.querySelector('.flt__body')?.classList.remove('is-open');
+      clone.querySelector('.flt__title')?.classList.remove('is-open');
+      drawerGroups.appendChild(clone);
+    });
+    drawerGroups.querySelectorAll('input[type="checkbox"]').forEach(inp=>{
+      inp.addEventListener('change', ()=>{
+        const grpSel = inp.closest('.flt__group').dataset.filterGroup;
+        const sb = sec.querySelector(`.cgrid__filters [data-filter-group="${grpSel}"] input[value="${CSS.escape(inp.value)}"]`);
+        if(sb) sb.checked = inp.checked;
+      });
+    });
+    drawerGroups.querySelectorAll('[data-acc]').forEach(btn=>{
+      const body = btn.nextElementSibling;
+      body?.classList.remove('is-open'); btn.classList.remove('is-open');
+      btn.addEventListener('click', ()=>{ body?.classList.toggle('is-open'); btn.classList.toggle('is-open'); });
+    });
+  }
+  function openDrawer(){ buildDrawer(); drawer.classList.add('is-open'); document.documentElement.style.overflow='hidden'; }
+  function closeDrawer(){ drawer.classList.remove('is-open'); document.documentElement.style.overflow=''; }
+  toggleBtn?.addEventListener('click', openDrawer);
+  drawerClose?.addEventListener('click', closeDrawer);
+  drawerOverlay?.addEventListener('click', closeDrawer);
+  drawerClear?.addEventListener('click', ()=>{
+    drawerGroups.querySelectorAll('input[type="checkbox"]').forEach(i=> i.checked=false);
+    sec.querySelectorAll('.cgrid__filters input[type="checkbox"]').forEach(i=> i.checked=false);
+  });
+  drawerApply?.addEventListener('click', ()=>{ closeDrawer(); refresh(); grid.scrollIntoView({behavior:'smooth'}); });
+
+  /* ==== Autosuggest (Predictive Search) + Prioridad por SKU ==== */
+  const debounce = (fn, ms=180) => { let t; return (...a)=>{ clearTimeout(t); t=setTimeout(()=>fn(...a), ms); }; };
+
+  function renderSuggest(data){
+    const prods = (data.resources?.results?.products || []).slice(0,6);
+    const colls = (data.resources?.results?.collections || []).slice(0,3);
+
+    if(prods.length===0 && colls.length===0){ suggBox.hidden = true; suggBox.innerHTML = ''; return; }
+
+    let html = '';
+    if(prods.length){
+      html += `<div class="sugg__group"><div class="sugg__title">Productos</div>`;
+      prods.forEach(p=>{
+        const img = p.image ? `<img class="sugg__img" src="${p.image}" alt="">` : `<div class="sugg__img"></div>`;
+        html += `<a class="sugg__item" href="${p.url}">
+          ${img}<div><div style="font-weight:600">${p.title}</div><div style="font-size:12px;color:#64748b">${p.vendor||''}</div></div>
+        </a>`;
+      });
+      html += `</div>`;
+    }
+    if(colls.length){
+      html += `<div class="sugg__group"><div class="sugg__title">Categorías</div>`;
+      colls.forEach(c=>{
+        html += `<a class="sugg__item" href="${c.url}"><div style="font-weight:600">${c.title}</div></a>`;
+      });
+      html += `</div>`;
+    }
+    suggBox.innerHTML = html;
+    suggBox.hidden = false;
+  }
+
+  async function fetchSuggest(q){
+    const url = `/search/suggest.json?q=${encodeURIComponent(q)}&resources[type]=product,collection&resources[limit]=6&section_id={{ section.id }}`;
+    try{
+      const res = await fetch(url, {headers: {'Accept': 'application/json'}});
+      const data = await res.json();
+      renderSuggest(data);
+    }catch(e){
+      suggBox.hidden = true; suggBox.innerHTML = '';
+    }
+  }
+
+  const onType = debounce(()=>{
+    const val = qInput.value.trim();
+    if(!val){ suggBox.hidden = true; suggBox.innerHTML = ''; return; }
+
+    // 1) Autosuggest
+    fetchSuggest(val);
+
+    // 2) Boost por SKU en cliente
+    const term = val.toLowerCase();
+    const vis = allCards.filter(c => c.dataset.filtered !== '0');
+    const skuMatches = vis.filter(c => (c.dataset.skus||'').includes(term));
+    if(skuMatches.length){
+      const frag = document.createDocumentFragment();
+      skuMatches.forEach(c=> frag.appendChild(c));
+      grid.insertBefore(frag, grid.firstChild);
+    }
+  }, 120);
+
+  qInput.addEventListener('input', onType);
+
+  // Cierra el autosuggest con click afuera o ESC
+  document.addEventListener('click', (e)=>{ if(!suggBox.contains(e.target) && e.target!==qInput){ suggBox.hidden = true; } });
+  document.addEventListener('keydown', (e)=>{ if(e.key === 'Escape'){ suggBox.hidden = true; } });
+
+  /* Si la plantilla / theme inyecta predictive-search global, lo ocultamos SOLO aquí */
+  if (document.body.classList.contains('template-search') || '{{ template.name }}' === 'search') {
+    document.querySelectorAll('predictive-search, .predictive-search').forEach(el => {
+      try { el.remove(); } catch(e) { el.style.display = 'none'; }
+    });
+  }
+})();
+</script>

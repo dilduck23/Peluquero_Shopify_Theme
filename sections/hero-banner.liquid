@@ -1,0 +1,162 @@
+{% schema %}
+{
+  "name": "Hero Banner Principal",
+  "settings": [
+    { "type": "image_picker", "id": "banner_image",        "label": "Imagen fondo (Desktop)" },
+    { "type": "image_picker", "id": "tablet_banner_image", "label": "Imagen fondo (Tablet)" },
+    { "type": "image_picker", "id": "mobile_banner_image", "label": "Imagen fondo (Móvil)" },
+
+    /* PREHEADING */
+    { "type": "text",  "id": "preheading",                "label": "Texto pequeño encima",           "default":"NEW" },
+    { "type": "range", "id": "preheading_font_size",        "label":"Tamaño preheading (px) Desktop","min":12,"max":48,"step":1,"default":16 },
+    { "type": "range", "id": "preheading_font_size_tablet", "label":"Tamaño preheading (px) Tablet","min":12,"max":48,"step":1,"default":14 },
+    { "type": "range", "id": "preheading_font_size_mobile", "label":"Tamaño preheading (px) Móvil","min":10,"max":36,"step":1,"default":12 },
+    { "type": "color", "id": "preheading_color",            "label":"Color preheading","default":"#FFFFFF" },
+
+    /* HEADING */
+    { "type": "text",  "id": "heading",                   "label": "Título principal",               "default":"TONE UP YOUR BRIGHTEST BLONDE" },
+    { "type": "range", "id": "heading_font_size",         "label":"Tamaño título (px) Desktop","min":24,"max":96,"step":1,"default":40 },
+    { "type": "range", "id": "heading_font_size_tablet",  "label":"Tamaño título (px) Tablet","min":24,"max":80,"step":1,"default":32 },
+    { "type": "range", "id": "heading_font_size_mobile",  "label":"Tamaño título (px) Móvil","min":18,"max":60,"step":1,"default":24 },
+    { "type": "color", "id": "heading_color",             "label":"Color título","default":"#FFFFFF" },
+
+    /* SUBHEADING */
+    { "type": "text",  "id": "subheading",                "label": "Texto secundario",               "default":"Neutraliza tonos no deseados para un rubio más brillante." },
+    { "type": "range", "id": "subheading_font_size",        "label":"Tamaño subtítulo (px) Desktop","min":14,"max":60,"step":1,"default":18 },
+    { "type": "range", "id": "subheading_font_size_tablet", "label":"Tamaño subtítulo (px) Tablet","min":14,"max":48,"step":1,"default":16 },
+    { "type": "range", "id": "subheading_font_size_mobile", "label":"Tamaño subtítulo (px) Móvil","min":12,"max":40,"step":1,"default":14 },
+    { "type": "color", "id": "subheading_color",            "label":"Color subtítulo","default":"#FFFFFF" },
+
+    /* BOTÓN */
+    { "type": "url",   "id": "button_link",               "label":"Link del botón" },
+    { "type": "text",  "id": "button_text",               "label":"Texto del botón","default":"SHOP NOW" },
+    { "type": "color", "id": "button_bg_color",           "label":"Color fondo botón","default":"#000000" },
+    { "type": "color", "id": "button_text_color",         "label":"Color texto botón","default":"#FFFFFF" },
+    { "type": "range", "id": "button_font_size",          "label":"Tamaño texto botón (px) Desktop","min":12,"max":36,"step":1,"default":16 },
+    { "type": "range", "id": "button_font_size_tablet",   "label":"Tamaño texto botón (px) Tablet","min":12,"max":36,"step":1,"default":14 },
+    { "type": "range", "id": "button_font_size_mobile",   "label":"Tamaño texto botón (px) Móvil","min":10,"max":30,"step":1,"default":12 },
+
+    /* MINI-BANNER */
+    { "type": "text",  "id": "mini_banner_text",          "label":"Texto mini-banner inferior","default":"100% VEGAN • LEAPING BUNNY APPROVED • B CORP CERTIFIED" },
+    { "type": "color", "id": "mini_banner_bg",            "label":"Color fondo mini-banner","default":"#000000" },
+    { "type": "color", "id": "mini_banner_text_color",    "label":"Color texto mini-banner","default":"#FFFFFF" },
+    { "type": "range", "id": "mini_banner_font_size",       "label":"Tamaño mini-banner (px) Desktop","min":10,"max":24,"step":1,"default":14 },
+    { "type": "range", "id": "mini_banner_font_size_tablet","label":"Tamaño mini-banner (px) Tablet","min":10,"max":24,"step":1,"default":12 },
+    { "type": "range", "id": "mini_banner_font_size_mobile","label":"Tamaño mini-banner (px) Móvil","min":8,"max":20,"step":1,"default":10 }
+  ],
+  "presets": [{ "name": "Hero Banner Principal" }]
+}
+{% endschema %}
+
+<style>
+.hero-banner {
+  position:relative;
+  overflow:hidden;
+}
+.hero-banner__media { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; z-index: 1; }
+.hero-banner__overlay { position:absolute; inset:0; background:rgba(0,0,0,0.4); z-index: 2; }
+.hero-banner__content {
+  position:relative;
+  max-width:40vw; margin-left:5vw;
+  padding:100px 20px; text-align:left; color:#fff;
+  z-index: 3;
+}
+.hero-banner__preheading,
+.hero-banner__heading,
+.hero-banner__subheading { margin-bottom:1rem; }
+.hero-banner__button { display:inline-block; margin-bottom:20px; text-decoration:none; }
+.mini-banner {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  text-align:center;
+  padding:8px 20px;
+  z-index: 3;
+}
+
+/* Escritorio */
+.hero-banner__preheading { font-size: {{ section.settings.preheading_font_size }}px; color: {{ section.settings.preheading_color }}; }
+.hero-banner__heading { font-size: {{ section.settings.heading_font_size }}px; color: {{ section.settings.heading_color }}; }
+.hero-banner__subheading { font-size: {{ section.settings.subheading_font_size }}px; color: {{ section.settings.subheading_color }}; }
+.hero-banner__button {
+  font-size: {{ section.settings.button_font_size }}px;
+  background: {{ section.settings.button_bg_color }};
+  color: {{ section.settings.button_text_color }};
+  padding:12px 24px;
+}
+.mini-banner {
+  font-size: {{ section.settings.mini_banner_font_size }}px;
+  background: {{ section.settings.mini_banner_bg }};
+  color: {{ section.settings.mini_banner_text_color }};
+}
+
+/* Tablet */
+@media screen and (max-width:991px) {
+  .hero-banner__media { content: url({{ section.settings.tablet_banner_image | image_url }}); }
+  .hero-banner__preheading { font-size: {{ section.settings.preheading_font_size_tablet }}px !important; }
+  .hero-banner__heading { font-size: {{ section.settings.heading_font_size_tablet }}px !important; }
+  .hero-banner__subheading { font-size: {{ section.settings.subheading_font_size_tablet }}px !important; }
+  .hero-banner__button { font-size: {{ section.settings.button_font_size_tablet }}px !important; }
+  .mini-banner { font-size: {{ section.settings.mini_banner_font_size_tablet }}px !important; }
+}
+
+/* Móvil */
+@media screen and (max-width:749px) {
+  .hero-banner {
+    /* CAMBIO #1: Convertido a Flexbox para alinear contenido */
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: flex-end !important; /* Alinea el contenido ABAJO */
+    height: 70vh !important;
+    max-height: 600px !important;
+    margin: 0;
+    /* Espacio para que el mini-banner no cubra el botón */
+    padding-bottom: 50px !important;
+  }
+  .hero-banner__media { content: url({{ section.settings.mobile_banner_image | image_url }}); }
+  .hero-banner__content {
+    max-width: 90% !important;
+    margin: 0 auto !important;
+    /* CAMBIO #2: Eliminado el padding-top que causaba el desbordamiento */
+    padding: 20px !important;
+    text-align: center !important;
+  }
+  .hero-banner__preheading { font-size: {{ section.settings.preheading_font_size_mobile }}px !important; }
+  .hero-banner__heading { font-size: {{ section.settings.heading_font_size_mobile }}px !important; }
+  .hero-banner__subheading { font-size: {{ section.settings.subheading_font_size_mobile }}px !important; }
+  .hero-banner__button { font-size: {{ section.settings.button_font_size_mobile }}px !important; }
+  .mini-banner {
+    font-size: {{ section.settings.mini_banner_font_size_mobile }}px !important;
+    padding-bottom: env(safe-area-inset-bottom); /* Soporte para notch del iPhone */
+  }
+}
+</style>
+
+{% if section.settings.banner_image %}
+  <div class="hero-banner">
+    <picture>
+      {% if section.settings.mobile_banner_image %}
+        <source media="(max-width:749px)" srcset="{{ section.settings.mobile_banner_image | image_url }}">
+      {% endif %}
+      {% if section.settings.tablet_banner_image %}
+        <source media="(max-width:991px)" srcset="{{ section.settings.tablet_banner_image | image_url }}">
+      {% endif %}
+      <img class="hero-banner__media" src="{{ section.settings.banner_image | image_url }}" alt="Banner">
+    </picture>
+    <div class="hero-banner__overlay"></div>
+    <div class="hero-banner__content">
+      {% if section.settings.preheading %}
+        <div class="hero-banner__preheading">{{ section.settings.preheading }}</div>
+      {% endif %}
+      <h1 class="hero-banner__heading">{{ section.settings.heading }}</h1>
+      <p class="hero-banner__subheading">{{ section.settings.subheading }}</p>
+      {% if section.settings.button_text and section.settings.button_link %}
+        <a href="{{ section.settings.button_link }}" class="hero-banner__button">
+          {{ section.settings.button_text }}
+        </a>
+      {% endif %}
+    </div>
+    <div class="mini-banner">{{ section.settings.mini_banner_text }}</div>
+  </div>
+{% endif %}

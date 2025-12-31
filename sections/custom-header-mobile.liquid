@@ -1,0 +1,425 @@
+{% comment %}
+============================================================================
+CÓDIGO FINAL v2 (con buscador personalizado)
+- Se reemplaza la función de búsqueda por un overlay personalizado.
+============================================================================
+{% endcomment %}
+
+{%- liquid
+  assign mobile_menu = section.settings.mobile_menu
+  assign footer_font = section.settings.footer_font
+  assign footer_button_font = section.settings.footer_button_font
+  assign nav_font = section.settings.nav_font
+  assign subnav_font = section.settings.subnav_font
+-%}
+
+{% schema %}
+{
+"name": "Header Mobile",
+"settings": [
+{
+"type": "header",
+"content": "Configuración del Logo"
+},
+{
+"type": "image_picker",
+"id": "logo",
+"label": "Logo"
+},
+{
+"type": "range",
+"id": "logo_max_width",
+"min": 50,
+"max": 250,
+"step": 5,
+"unit": "px",
+"label": "Ancho máximo del logo",
+"default": 100
+},
+{
+"type": "header",
+"content": "Configuración del Menú General"
+},
+{
+"type": "link_list",
+"id": "mobile_menu",
+"label": "Menú de navegación móvil",
+"default": "main-menu"
+},
+{
+"type": "color",
+"id": "header_background_color",
+"label": "Color de fondo del header",
+"default": "#FFFFFF"
+},
+{
+"type": "color",
+"id": "header_icon_color",
+"label": "Color de los íconos del header",
+"default": "#000000"
+},
+{
+"type": "color",
+"id": "menu_background_color",
+"label": "Color de fondo del menú",
+"default": "#FFFFFF"
+},
+{
+"type": "color",
+"id": "menu_text_color",
+"label": "Color del texto general del menú (Cuenta)",
+"default": "#000000"
+},
+{
+"type": "header",
+"content": "Tipografía de las Categorías Principales"
+},
+{
+"type": "font_picker",
+"id": "nav_font",
+"label": "Tipografía de los enlaces del menú",
+"default": "sans-serif"
+},
+{
+"type": "color",
+"id": "nav_links_color",
+"label": "Color de los enlaces del menú",
+"default": "#000000"
+},
+{
+"type": "range",
+"id": "nav_links_font_size",
+"label": "Tamaño de fuente (enlaces del menú)",
+"min": 10,
+"max": 24,
+"step": 1,
+"unit": "px",
+"default": 14
+},
+{
+"type": "header",
+"content": "Tipografía de las Subcategorías"
+},
+{
+"type": "range",
+"id": "subnav_indent",
+"label": "Sangría de las subcategorías",
+"min": 0,
+"max": 60,
+"step": 5,
+"unit": "px",
+"default": 20
+},
+{
+"type": "font_picker",
+"id": "subnav_font",
+"label": "Tipografía de las subcategorías",
+"default": "sans-serif"
+},
+{
+"type": "color",
+"id": "subnav_links_color",
+"label": "Color de las subcategorías",
+"default": "#333333"
+},
+{
+"type": "range",
+"id": "subnav_links_font_size",
+"label": "Tamaño de fuente (subcategorías)",
+"min": 10,
+"max": 20,
+"step": 1,
+"unit": "px",
+"default": 13
+},
+{
+"type": "header",
+"content": "Configuración del Pie de Menú (Bolsa)"
+},
+{
+"type": "color",
+"id": "footer_background_color",
+"label": "Color de fondo del pie de menú",
+"default": "#F5F5F5"
+},
+{
+"type": "color",
+"id": "footer_text_color",
+"label": "Color del texto del pie de menú",
+"default": "#000000"
+},
+{
+"type": "font_picker",
+"id": "footer_font",
+"label": "Tipografía del pie de menú",
+"default": "sans-serif"
+},
+{
+"type": "text",
+"id": "footer_button_text",
+"label": "Texto del botón",
+"default": "VIEW"
+},
+{
+"type": "color",
+"id": "footer_button_background",
+"label": "Color de fondo del botón",
+"default": "#333333"
+},
+{
+"type": "color",
+"id": "footer_button_text_color",
+"label": "Color del texto del botón",
+"default": "#FFFFFF"
+},
+{
+"type": "font_picker",
+"id": "footer_button_font",
+"label": "Tipografía del botón",
+"default": "sans-serif"
+}
+],
+"presets": [
+{
+"name": "Header Mobile"
+}
+]
+}
+{% endschema %}
+
+<style>
+/* --- REGLA DE VISIBILIDAD --- */
+@media screen and (min-width: 992px) {
+.mobile-header-section { display: none !important; }
+}
+
+/* --- Estilos del Header Móvil --- */
+.mobile-header {
+display: flex;
+align-items: center;
+justify-content: space-between;
+padding: 10px 15px;
+background-color: {{ section.settings.header_background_color }};
+border-bottom: 1px solid #e5e5e5;
+position: fixed;
+width: 100%;
+top: 0;
+z-index: 100;
+}
+.mobile-header-section { padding-top: 60px !important; }
+.mobile-header__left, .mobile-header__right { display: flex; align-items: center; gap: 15px; }
+.mobile-header__logo a { display: flex; align-items: center; }
+.mobile-header__logo img { max-width: {{ section.settings.logo_max_width }}px; height: auto; }
+.mobile-header__toggle, .mobile-header__icon { background: none; border: none; padding: 5px; cursor: pointer; color: {{ section.settings.header_icon_color }}; }
+.mobile-header__toggle svg, .mobile-header__icon svg { width: 24px; height: 24px; stroke: {{ section.settings.header_icon_color }}; }
+.mobile-header__cart-icon { position: relative; }
+.mobile-header__cart-count {
+position: absolute; top: -4px; right: -6px;
+background-color: {{ section.settings.header_icon_color }};
+color: {{ section.settings.header_background_color }};
+width: 18px; height: 18px; border-radius: 50%; font-size: 11px; font-weight: bold;
+display: flex; justify-content: center; align-items: center;
+}
+
+/* --- Estilos del Panel de Navegación --- */
+.mobile-nav__overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0, 0, 0, 0.5); z-index: 198; opacity: 0; visibility: hidden; transition: opacity 0.3s ease, visibility 0s 0.3s linear; }
+.mobile-nav__panel {
+position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+background-color: {{ section.settings.menu_background_color }};
+z-index: 199; transform: translateX(-100%); transition: transform 0.3s ease;
+display: flex; flex-direction: column;
+}
+body.mobile-nav-is-open .mobile-nav__overlay { opacity: 1; visibility: visible; transition: opacity 0.3s ease; }
+body.mobile-nav-is-open .mobile-nav__panel { transform: translateX(0); }
+body.mobile-nav-is-open { overflow: hidden; }
+.mobile-nav__header { display: flex; justify-content: flex-end; align-items: center; gap: 15px; padding: 10px 15px; border-bottom: 1px solid #e5e5e5; }
+.mobile-nav__close svg { width: 28px; height: 28px; stroke: {{ section.settings.menu_text_color }}; }
+.mobile-nav__separator { margin: 0 8px; }
+.mobile-nav__content { flex-grow: 1; overflow-y: auto; padding: 20px; }
+.mobile-nav__account { border-bottom: 1px solid #e5e5e5; padding-bottom: 20px; margin-bottom: 20px; }
+.mobile-nav__account h2 { font-size: 24px; margin: 0 0 10px; color: {{ section.settings.menu_text_color }}; }
+.mobile-nav__account a { text-decoration: none; color: {{ section.settings.menu_text_color }}; opacity: 0.8; margin-right: 10px; font-size: 14px; }
+.mobile-nav__account a:hover { opacity: 1; }
+.mobile-nav__menu ul { list-style: none; padding: 0; margin: 0; }
+.mobile-nav__menu li { border-bottom: 1px solid rgba(0,0,0,0.08); }
+.mobile-nav__menu a { display: block; padding: 15px 0; text-decoration: none; text-transform: uppercase; color: {{ section.settings.nav_links_color }}; font-family: {{ nav_font.family }}, {{ nav_font.fallback_families }}; font-style: {{ nav_font.style }}; font-weight: {{ nav_font.weight }}; font-size: {{ section.settings.nav_links_font_size }}px; }
+.mobile-nav__menu-item--has-children { display: flex; justify-content: space-between; align-items: center; }
+.mobile-nav__menu-item--has-children .submenu-toggle { padding: 15px; cursor: pointer; }
+.mobile-nav__menu-item--has-children .submenu-toggle svg { width: 16px; height: 16px; transition: transform 0.2s ease; stroke: {{ section.settings.nav_links_color }};}
+.mobile-nav__menu-item--has-children .submenu-toggle.is-active svg { transform: rotate(90deg); }
+.mobile-nav__submenu { display: none; padding-left: {{ section.settings.subnav_indent }}px; }
+.mobile-nav__submenu a { text-transform: none; padding-top: 10px; padding-bottom: 10px; color: {{ section.settings.subnav_links_color }}; font-family: {{ subnav_font.family }}, {{ subnav_font.fallback_families }}; font-style: {{ subnav_font.style }}; font-weight: {{ subnav_font.weight }}; font-size: {{ section.settings.subnav_links_font_size }}px; }
+.mobile-nav__footer { padding: 15px 20px; border-top: 1px solid #e5e5e5; background-color: {{ section.settings.footer_background_color }}; margin-top: auto; }
+.mobile-nav__cart-summary { display: flex; justify-content: space-between; align-items: center; }
+.mobile-nav__cart-info { color: {{ section.settings.footer_text_color }}; font-family: {{ footer_font.family }}, {{ footer_font.fallback_families }}; font-style: {{ footer_font.style }}; font-weight: {{ footer_font.weight }}; }
+.mobile-nav__cart-view-btn { background-color: {{ section.settings.footer_button_background }}; color: {{ section.settings.footer_button_text_color }}; text-decoration: none; padding: 10px 25px; font-family: {{ footer_button_font.family }}, {{ footer_button_font.fallback_families }}; font-style: {{ footer_button_font.style }}; font-weight: {{ footer_button_font.weight }}; }
+
+/* --- INICIO: Estilos para el Nuevo Buscador Móvil --- */
+.custom-mobile-search { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(255, 255, 255, 0.98); z-index: 200; padding: 20px; box-sizing: border-box; }
+.custom-mobile-search.is-visible { display: block; }
+.custom-mobile-search__form-wrapper { position: relative; padding-top: 1rem; }
+.custom-mobile-search__form { position: relative; }
+.custom-mobile-search__input { width: 100%; font-size: 1.5rem; padding: 1rem 4rem 1rem 1rem; border: none; border-bottom: 2px solid #000; background-color: transparent; -webkit-appearance: none; border-radius: 0; }
+.custom-mobile-search__input:focus { outline: none; }
+.custom-mobile-search__submit { position: absolute; top: 50%; right: 0; transform: translateY(-50%); background: none; border: none; padding: 1rem; cursor: pointer; }
+.custom-mobile-search__submit svg { width: 24px; height: 24px; stroke: #000; }
+.custom-mobile-search__close { position: fixed; top: 15px; right: 15px; background: none; border: none; padding: 1rem; cursor: pointer; }
+.custom-mobile-search__close svg { width: 28px; height: 28px; stroke: #000; }
+body.custom-search-is-open { overflow: hidden; }
+/* --- FIN: Estilos para el Nuevo Buscador Móvil --- */
+</style>
+
+<div class="mobile-header-section section-{{ section.id }}">
+  <header class="mobile-header">
+    <div class="mobile-header__left">
+      <button class="mobile-header__toggle" aria-label="Abrir menú" data-mobile-nav-toggle>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" /></svg>
+      </button>
+      <div class="mobile-header__logo">
+        <a href="{{ routes.root_url }}">
+          {% if section.settings.logo %}
+            <img src="{{ section.settings.logo | image_url: width: 500 }}" alt="{{ shop.name }} logo">
+          {% else %}
+            <span>{{ shop.name }}</span>
+          {% endif %}
+        </a>
+      </div>
+    </div>
+    <div class="mobile-header__right">
+      <button type="button" class="mobile-header__icon" aria-label="Buscar" id="custom-mobile-search-trigger">
+        <svg fill="none" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+      </button>
+      <a href="{{ routes.account_url }}" class="mobile-header__icon" aria-label="Cuenta">
+        <svg fill="none" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>
+      </a>
+      <a href="{{ routes.cart_url }}" class="mobile-header__icon mobile-header__cart-icon" aria-label="Carrito">
+        <svg fill="none" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" /></svg>
+        {% if cart.item_count > 0 %}
+          <span class="mobile-header__cart-count">{{ cart.item_count }}</span>
+        {% endif %}
+      </a>
+    </div>
+  </header>
+
+  <div class="mobile-nav__overlay" data-mobile-nav-toggle></div>
+
+  <div class="mobile-nav__panel">
+    <div class="mobile-nav__header">
+      <button class="mobile-header__toggle mobile-nav__close" aria-label="Cerrar menú" data-mobile-nav-toggle>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+      </button>
+      <a href="{{ routes.cart_url }}" class="mobile-header__icon mobile-header__cart-icon" aria-label="Carrito">
+        <svg fill="none" viewBox="0 0 24 24" style="stroke: {{ section.settings.menu_text_color }};"><path stroke-linecap="round" stroke-linejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" /></svg>
+        {% if cart.item_count > 0 %}
+          <span class="mobile-header__cart-count" style="background-color: {{ section.settings.menu_text_color }}; color: {{ section.settings.menu_background_color }};">{{ cart.item_count }}</span>
+        {% endif %}
+      </a>
+    </div>
+    <div class="mobile-nav__content">
+      <div class="mobile-nav__account">
+        {% if customer %}
+          <h2>Hola, {{ customer.first_name }}</h2>
+          <a href="{{ routes.account_url }}">Ver Cuenta</a>
+          <a href="{{ routes.account_logout_url }}">Cerrar Sesión</a>
+        {% else %}
+          <h2>Hola</h2>
+          <a href="{{ routes.account_login_url }}">Iniciar Sesión</a>
+          <span class="mobile-nav__separator">|</span>
+          <a href="{{ routes.account_register_url }}">Crear Cuenta</a>
+        {% endif %}
+      </div>
+      <nav class="mobile-nav__menu">
+        <ul>
+          {% for link in mobile_menu.links %}
+            <li>
+              {% if link.links.size > 0 %}
+                <div class="mobile-nav__menu-item--has-children">
+                  <a href="{{ link.url }}">{{ link.title }}</a>
+                  <span class="submenu-toggle" data-submenu-toggle>
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" /></svg>
+                  </span>
+                </div>
+                <ul class="mobile-nav__submenu">
+                  {% for child_link in link.links %}
+                    <li><a href="{{ child_link.url }}">{{ child_link.title }}</a></li>
+                  {% endfor %}
+                </ul>
+              {% else %}
+                <a href="{{ link.url }}">{{ link.title }}</a>
+              {% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      </nav>
+    </div>
+    <div class="mobile-nav__footer">
+      <div class="mobile-nav__cart-summary">
+        <div class="mobile-nav__cart-info">
+          Shopping Bag ({{ cart.item_count }})<span>{{ cart.total_price | money }}</span>
+        </div>
+        <a href="{{ routes.cart_url }}" class="mobile-nav__cart-view-btn">
+          {{ section.settings.footer_button_text }}
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <div id="custom-mobile-search-overlay" class="custom-mobile-search">
+    <button type="button" id="custom-mobile-search-close" class="custom-mobile-search__close" aria-label="Cerrar búsqueda">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path></svg>
+    </button>
+    <div class="custom-mobile-search__form-wrapper">
+      <form action="{{ routes.search_url }}" method="get" class="custom-mobile-search__form">
+        <input type="hidden" name="type" value="product">
+        <input type="search" name="q" class="custom-mobile-search__input" placeholder="Buscar productos..." aria-label="Buscar productos" autocomplete="off">
+        <button type="submit" class="custom-mobile-search__submit" aria-label="Buscar">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+        </button>
+      </form>
+    </div>
+  </div>
+  </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  // --- Lógica para ABRIR/CERRAR el menú principal ---
+  const toggleButtons = document.querySelectorAll('[data-mobile-nav-toggle]');
+  toggleButtons.forEach(button => {
+    button.addEventListener('click', () => {
+      document.body.classList.toggle('mobile-nav-is-open');
+    });
+  });
+
+  // --- Lógica para ABRIR/CERRAR los submenús ---
+  const submenuToggles = document.querySelectorAll('[data-submenu-toggle]');
+  submenuToggles.forEach(toggle => {
+    toggle.addEventListener('click', (e) => {
+      e.preventDefault();
+      const parentDiv = e.currentTarget.parentElement;
+      const submenu = parentDiv.nextElementSibling;
+      toggle.classList.toggle('is-active');
+      submenu.style.display = submenu.style.display === 'block' ? 'none' : 'block';
+    });
+  });
+
+  // --- Lógica para el NUEVO Buscador Móvil ---
+  const openSearchTrigger = document.getElementById('custom-mobile-search-trigger');
+  const closeSearchTrigger = document.getElementById('custom-mobile-search-close');
+  const searchOverlay = document.getElementById('custom-mobile-search-overlay');
+  const searchInput = searchOverlay.querySelector('.custom-mobile-search__input');
+
+  if (openSearchTrigger && searchOverlay) {
+    openSearchTrigger.addEventListener('click', () => {
+      searchOverlay.classList.add('is-visible');
+      document.body.classList.add('custom-search-is-open');
+      setTimeout(() => { searchInput.focus(); }, 100);
+    });
+  }
+  if (closeSearchTrigger && searchOverlay) {
+    closeSearchTrigger.addEventListener('click', () => {
+      searchOverlay.classList.remove('is-visible');
+      document.body.classList.remove('custom-search-is-open');
+    });
+  }
+});
+</script>

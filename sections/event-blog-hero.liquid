@@ -1,0 +1,236 @@
+{% comment %}
+  Event Hero (Artículo)
+  Metafields (namespace custom):
+  - custom.event_date        (date)
+  - custom.event_hour        (single_line_text_field)
+  - custom.event_price       (decimal)
+  - custom.event_certificate (boolean)
+  - custom.event_location    (single_line_text_field OR list)
+{% endcomment %}
+
+{%- assign ev_date = article.metafields.custom.event_date -%}
+{%- assign now_s = 'now' | date: '%s' | plus: 0 -%}
+{%- assign badge_text = '' -%}
+{%- assign badge_kind = '' -%}
+{%- if ev_date != blank -%}
+  {%- assign ev_ts = ev_date | date: '%s' | plus: 0 -%}
+  {%- assign diff_s = ev_ts | minus: now_s -%}
+  {%- assign diff_d = diff_s | divided_by: 86400 -%}
+  {%- if diff_d > 1 -%}
+    {%- assign badge_text = 'Faltan ' | append: diff_d | append: ' días' -%}
+    {%- assign badge_kind = 'future' -%}
+  {%- elsif diff_d == 1 -%}
+    {%- assign badge_text = 'Falta 1 día' -%}
+    {%- assign badge_kind = 'future' -%}
+  {%- elsif diff_d == 0 -%}
+    {%- assign badge_text = '¡Hoy!' -%}
+    {%- assign badge_kind = 'today' -%}
+  {%- else -%}
+    {%- assign badge_text = 'Finalizado' -%}
+    {%- assign badge_kind = 'past' -%}
+  {%- endif -%}
+{%- endif -%}
+
+<section class="event-hero section-{{ section.id }}">
+  <div class="event-hero__grid">
+    {%- assign img = article.image -%}
+    <div class="event-hero__media">
+      {%- if img -%}
+        {{ img
+          | image_url: width: 1400
+          | image_tag: loading: 'eager', class: 'event-hero__img', alt: article.title }}
+      {%- else -%}
+        <div class="event-hero__placeholder"></div>
+      {%- endif -%}
+    </div>
+
+    <div class="event-hero__content">
+      {%- if badge_text != '' -%}
+        <span class="ev-badge ev-badge--{{ badge_kind }}">{{ badge_text }}</span>
+      {%- endif -%}
+
+      <h1 class="event-hero__title">{{ article.title }}</h1>
+
+      <h2 class="event-hero__subtitle">Detalles del evento</h2>
+      {% if article.excerpt != blank %}
+        <p class="event-hero__lead">{{ article.excerpt }}</p>
+      {% endif %}
+
+      <ul class="event-hero__list">
+        {%- if ev_date != blank -%}
+          {%- assign d_num = ev_date | date: '%-d' -%}
+          {%- assign m_num = ev_date | date: '%-m' | plus: 0 -%}
+          {%- assign months_es = 'enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre' | split: '|' -%}
+          {%- assign idx = m_num | minus: 1 -%}
+          {%- assign m_name = months_es[idx] -%}
+          <li class="event-hero__item">
+            <span class="event-hero__icon" aria-hidden="true">📅</span>
+            <span class="event-hero__label">Fecha:</span>
+            <span class="event-hero__value">{{ d_num }} de {{ m_name }}</span>
+          </li>
+        {%- endif -%}
+
+        {%- assign ev_hour = article.metafields.custom.event_hour -%}
+        {%- if ev_hour != blank -%}
+          <li class="event-hero__item">
+            <span class="event-hero__icon" aria-hidden="true">⏰</span>
+            <span class="event-hero__label">Hora:</span>
+            <span class="event-hero__value">{{ ev_hour }}</span>
+          </li>
+        {%- endif -%}
+
+        {%- comment -%} Ubicación (acepta lista o texto simple) {%- endcomment -%}
+        {%- assign ev_loc_list = article.metafields.custom.event_location.value -%}
+        {%- if ev_loc_list != blank -%}
+          {%- assign ev_loc = ev_loc_list | first -%}
+        {%- else -%}
+          {%- assign ev_loc = article.metafields.custom.event_location -%}
+        {%- endif -%}
+
+        {%- if ev_loc != blank -%}
+          {%- assign loc_key = ev_loc | strip | downcase -%}
+          {%- assign ev_loc_url = '' -%}
+          {%- case loc_key -%}
+            {%- when 'rumichaca 1517 entre sucre y colón' -%}
+              {%- assign ev_loc_url = 'https://maps.app.goo.gl/GFjNtPVYuY8TQZvm9' -%}
+            {%- when 'vélez y garcía aviles' -%}
+              {%- assign ev_loc_url = 'https://maps.app.goo.gl/vAzf9j127ZpVJq2XA' -%}
+            {%- when 'lorenzo de garaycoa entre luque y aguirre' -%}
+              {%- assign ev_loc_url = 'https://maps.app.goo.gl/w1PL8sSKujL5LoFAA' -%}
+            {%- when 'portete y la 19' -%}
+              {%- assign ev_loc_url = 'https://maps.app.goo.gl/MGewoEzfABcrqLPk9' -%}
+            {%- when 'c.c. plaza tía "bastión", frente al parque california' -%}
+              {%- assign ev_loc_url = 'https://maps.app.goo.gl/BATM7wJ7jznPwcaq6' -%}
+            {%- when 'mapasingue oeste c.c. plaza tía "el trébol"' -%}
+              {%- assign ev_loc_url = 'https://maps.app.goo.gl/nGmWBBGKC8mDEYLe9' -%}
+            {%- when 'la joya c.c. "plaza diamante"' -%}
+              {%- assign ev_loc_url = 'https://maps.app.goo.gl/W1rf9nBUo4w4y4hu9' -%}
+          {%- endcase -%}
+
+          <li class="event-hero__item">
+            <span class="event-hero__icon" aria-hidden="true">📍</span>
+            <span class="event-hero__label">Ubicación:</span>
+            <span class="event-hero__value">
+              {%- if ev_loc_url != '' -%}
+                <a href="{{ ev_loc_url }}" target="_blank" rel="noopener">{{ ev_loc }}</a>
+              {%- else -%}
+                {{ ev_loc }}
+              {%- endif -%}
+            </span>
+          </li>
+        {%- endif -%}
+
+        {%- assign ev_price = article.metafields.custom.event_price -%}
+        {%- if ev_price != blank -%}
+          {%- assign price_number = ev_price | plus: 0 -%}
+          {%- if price_number <= 0 -%}
+            <li class="event-hero__item">
+              <span class="event-hero__icon" aria-hidden="true">💵</span>
+              <span class="event-hero__label">Precio:</span>
+              <span class="event-hero__value">Gratis</span>
+            </li>
+          {%- else -%}
+            {%- assign cents = price_number | times: 100 -%}
+            <li class="event-hero__item">
+              <span class="event-hero__icon" aria-hidden="true">💵</span>
+              <span class="event-hero__label">Precio:</span>
+              <span class="event-hero__value">{{ cents | money }}</span>
+            </li>
+          {%- endif -%}
+        {%- endif -%}
+
+        {%- assign ev_cert = article.metafields.custom.event_certificate.value -%}
+        {%- if ev_cert == true -%}
+          <li class="event-hero__item">
+            <span class="event-hero__icon" aria-hidden="true">✅</span>
+            <span class="event-hero__value event-hero__value--cert">CERTIFICADO DE ASISTENCIA INCLUIDO</span>
+          </li>
+        {%- endif -%}
+      </ul>
+    </div>
+    
+  </div>
+
+  
+</section>
+
+<style>
+/* ====== LAYOUT & CONTAINER ====== */
+.section-{{ section.id }}{
+  /* margen lateral 155px en desktop, 16px en mobile */
+  padding-inline: 16px;
+    /* padding vertical */
+  padding-block: 16px;
+  background-color: #fff; /* opcional, para mantener limpio el fondo */
+}
+@media (min-width: 1280px){
+  .section-{{ section.id }}{ padding-inline: 155px;     padding-block: 24px; /* más aire en pantallas grandes */
+}
+}
+
+.section-{{ section.id }} .event-hero__grid{
+  display:grid;grid-template-columns:1fr;gap:28px;align-items:start;
+}
+@media(min-width: 960px){
+  .section-{{ section.id }} .event-hero__grid{
+    grid-template-columns: 1.05fr 1.2fr;gap:40px;
+  }
+}
+
+/* ====== MEDIA ====== */
+.section-{{ section.id }} .event-hero__media{position:relative;}
+.section-{{ section.id }} .event-hero__img{
+  width:100%;height:auto;border-radius:12px;display:block;
+  box-shadow:0 6px 18px rgba(0,0,0,.08);
+}
+.section-{{ section.id }} .event-hero__placeholder{
+  width:100%;aspect-ratio:3/2;background:#f3f3f3;border-radius:12px;
+}
+
+/* ====== TYPOGRAPHY ====== */
+.section-{{ section.id }} .event-hero__title{
+  font-family:Poppins,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+  font-size:clamp(28px,3.4vw,48px);
+  font-weight:800;line-height:1.15;margin:8px 0 8px;color:#111;
+}
+.section-{{ section.id }} .event-hero__subtitle{
+  font-family:Poppins,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+  font-size:18px;font-weight:700;margin:10px 0 12px;color:#111;
+}
+.section-{{ section.id }} .event-hero__lead{
+  margin:0 0 18px;color:#2b2b2b;line-height:1.6;max-width:70ch;
+}
+
+/* ====== BADGE ====== */
+.section-{{ section.id }} .ev-badge{
+  display:inline-block;margin-bottom:10px;
+  padding:6px 12px;border-radius:999px;font-size:12px;font-weight:700;color:#fff;
+}
+.section-{{ section.id }} .ev-badge--future{ background:#111; }
+.section-{{ section.id }} .ev-badge--today{ background:#FF1051; }
+.section-{{ section.id }} .ev-badge--past{ background:#6b6b6b; }
+
+/* ====== LIST ====== */
+.section-{{ section.id }} .event-hero__list{
+  list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px;
+}
+.section-{{ section.id }} .event-hero__item{
+  display:flex;align-items:baseline;gap:10px;color:#111;line-height:1.45;
+}
+.section-{{ section.id }} .event-hero__icon{width:20px;flex:0 0 20px;text-align:center;opacity:.95}
+.section-{{ section.id }} .event-hero__label{font-weight:700;margin-right:2px;white-space:nowrap}
+.section-{{ section.id }} .event-hero__value a{color:#111;text-decoration:underline;text-underline-offset:2px}
+.section-{{ section.id }} .event-hero__value a:hover{opacity:.8}
+.section-{{ section.id }} .event-hero__value--cert{font-weight:800}
+
+/* pequeño ajuste de respiro con el certificado */
+.section-{{ section.id }} .event-hero__item:last-child{margin-top:4px}
+</style>
+
+{% schema %}
+{
+  "name": "Banner Evento",
+  "settings": [],
+  "presets": [{ "name": "Hero del Evento (Artículo)" }]
+}
+{% endschema %}

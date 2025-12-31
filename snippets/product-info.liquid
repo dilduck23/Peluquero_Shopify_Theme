@@ -1,0 +1,59 @@
+{%- comment -%}
+Recibe: product (obj), section_id (string), is_gift_only (bool), cart_discount (number)
+Debe renderizar los bloques clave (título, precio, variantes, qty+ATC, etc.)
+{%- endcomment -%}
+{%- assign current_variant = product.selected_or_first_available_variant -%}
+{%- assign form_id = 'product-form-' | append: section_id -%}
+
+<div class="custom-product-info__wrapper"
+     data-section-id="{{ section_id }}"
+     data-gift-only="{{ is_gift_only }}"
+     data-cart-discount="{{ cart_discount | default: 0 }}">
+
+  {%- form 'product', product, id: form_id, class: 'form', novalidate: 'novalidate', data-type: 'add-to-cart-form' -%}
+    <input type="hidden" name="id" value="{{ current_variant.id }}">
+
+    <div class="custom-product-block" data-shopify-editor-block-type="custom_title">
+      <h1 class="custom-title__heading">
+        <span data-title-base>{{ product.title }}</span>
+        <span data-title-variant></span>
+      </h1>
+    </div>
+
+    <div class="custom-product-block" data-shopify-editor-block-type="price">
+      <div class="product-price-container" role="status">
+        <span class="price-item price-item--regular">{{ current_variant.price | money }}</span>
+      </div>
+    </div>
+
+    <div class="custom-product-block" data-shopify-editor-block-type="variant_picker">
+      {%- unless product.has_only_default_variant -%}
+        <div class="product-variants">
+          {%- for option in product.options_with_values -%}
+            <div class="variant-option">
+              <label for="Option-{{ section_id }}-{{ forloop.index0 }}">{{ option.name }}</label>
+              <select id="Option-{{ section_id }}-{{ forloop.index0 }}" name="options[{{ option.name | escape }}]" class="variant-select">
+                {%- for value in option.values -%}
+                  <option value="{{ value | escape }}" {% if option.selected_value == value %}selected{% endif %}>{{ value }}</option>
+                {%- endfor -%}
+              </select>
+            </div>
+          {%- endfor -%}
+        </div>
+      {%- endunless -%}
+    </div>
+
+    <div class="custom-product-block" data-shopify-editor-block-type="quantity_and_buy_buttons">
+      <div class="quantity-buy-container">
+        <div class="quantity">
+          <button type="button" class="quantity__button" name="minus">-</button>
+          <input type="number" id="Quantity-{{ section_id }}" name="quantity" value="1" min="1" class="quantity__input">
+          <button type="button" class="quantity__button" name="plus">+</button>
+        </div>
+        <button type="submit" name="add" class="button button--primary" {% unless current_variant.available %}disabled{% endunless %}>
+          <span>{{ 'products.product.add_to_cart' | t }}</span>
+        </button>
+      </div>
+    </div>
+  {%- endform -%}
+</div>

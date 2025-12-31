@@ -1,0 +1,467 @@
+{% comment %}
+  ============================================================================
+  Sección: Carrusel de Productos v6 (AJAX + Badge de promoción por metafields)
+  - Muestra badge a partir de:
+      * custom.auto_discount_percent (número)  -> "20 % OFF" (configurable)
+      * custom.promo_badge (texto)             -> si no hay porcentaje
+      * title del badge usa custom.promo_badge_desc si existe
+  - Evita filtros dentro de condiciones en Liquid (se normaliza antes).
+  ============================================================================
+{% endcomment %}
+
+<link rel="stylesheet" href="https://unpkg.com/swiper@8/swiper-bundle.min.css" />
+<script src="https://unpkg.com/swiper@8/swiper-bundle.min.js"></script>
+
+{%- liquid
+  assign collection = collections[section.settings.collection]
+  assign products = collection.products
+  assign limit = section.settings.products_to_show
+-%}
+
+{% schema %}
+{
+  "name": "Carrusel de Productos",
+  "tag": "section",
+  "settings": [
+    { "type": "header", "content": "Contenido de la Sección" },
+    { "type": "text", "id": "heading", "label": "Título", "default": "Descubre nuestros productos" },
+    { "type": "richtext", "id": "subheading", "label": "Subtítulo", "default": "<p>Aquí puedes añadir una descripción corta para tu colección.</p>" },
+    { "type": "collection", "id": "collection", "label": "Colección" },
+    { "type": "range", "id": "products_to_show", "min": 4, "max": 20, "step": 1, "label": "Número de productos a mostrar", "default": 8 },
+
+
+    { "type":"checkbox","id":"force_uppercase_ui","label":"Forzar MAYÚSCULAS en botón y variantes","default": true },
+    { "type":"text","id":"cta_label","label":"Texto botón (disponible)","default":"AÑADIR AL CARRITO" },
+    { "type":"text","id":"cta_soldout_label","label":"Texto botón (agotado)","default":"AGOTADO" },
+
+
+    { "type": "header", "content": "Configuración de la Tarjeta de Producto" },
+    { "type": "checkbox", "id": "show_reviews", "label": "Mostrar valoraciones (requiere la app 'Product Reviews')", "default": true },
+    { "type": "checkbox", "id": "show_description", "label": "Mostrar descripción corta", "default": true },
+    { "type": "checkbox", "id": "show_variants", "label": "Mostrar selector de variantes", "default": true },
+
+    { "type": "checkbox", "id": "show_promo_badge", "label": "Mostrar badge de promoción (metafields)", "default": true },
+    { "type": "text", "id": "badge_suffix", "label": "Sufijo para porcentaje", "default": "% OFF" },
+
+    { "type": "header", "content": "Configuración del Carrusel" },
+    { "type": "range", "id": "products_per_view", "min": 2, "max": 6, "step": 1, "label": "Productos por vista (Escritorio)", "default": 4 }
+  ],
+  "presets": [ { "name": "Carrusel de Productos" } ]
+}
+{% endschema %}
+
+<style>
+  .section-{{ section.id }} { padding: 40px 0; }
+  .product-carousel__header { text-align: center; margin-bottom: 40px; }
+  .product-carousel__header h2 { font-size: 28px; margin: 0 0 10px; }
+  .product-carousel__header .rte { font-size: 16px; max-width: 600px; margin: 0 auto; }
+  .product-carousel__container { position: relative; padding: 0 50px; }
+  .product-carousel .swiper-slide { text-align: left; height: auto; padding: 0 10px; box-sizing: border-box; }
+  .product-card { display: flex; flex-direction: column; height: 100%; }
+  .product-card__image-wrapper { position: relative; padding-top: 125%; overflow: hidden; margin-bottom: 15px; }
+  .product-card__image { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; transition: opacity 0.3s ease-in-out; }
+  .product-card__image--secondary { opacity: 0; }
+  .product-card:hover .product-card__image--secondary { opacity: 1; }
+  .product-card__title { font-size: 14px; font-weight: bold; margin: 5px 0; color: #000; text-decoration: none; }
+  .product-card__reviews { margin: 5px 0; }
+  .product-card__description { font-size: 14px; color: #555; margin: 5px 0; }
+  .product-card__form { margin-top: auto; display: flex; flex-direction: column; }
+  .product-card__price { font-size: 16px; font-weight: bold; margin: 10px 0; }
+  .product-card__variants { margin: 10px 0; }
+  .product-card__variants select { width: 100%; padding: 8px; border: 1px solid #ccc; background-color: #fff; cursor: pointer; }
+  .product-card__button { width: 100%; padding: 12px; background-color: #000; color: #fff; border: none; cursor: pointer; font-weight: bold; text-transform: uppercase; }
+  .product-card__button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .product-carousel__nav { position: absolute; top: 40%; transform: translateY(-50%); width: 40px; height: 40px; background-color: rgba(255, 255, 255, 0.8); border: 1px solid #eee; border-radius: 50%; cursor: pointer; z-index: 10; display: flex; align-items: center; justify-content: center; }
+  .product-carousel__nav--prev { left: 0; }
+  .product-carousel__nav--next { right: 0; }
+  .product-carousel__nav svg { width: 20px; height: 20px; }
+
+  .ajax-cart-popup { position: fixed; inset: 0; z-index: 9999; background-color: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; opacity: 0; visibility: hidden; transition: opacity 0.3s, visibility 0.3s; }
+  .ajax-cart-popup.is-visible { opacity: 1; visibility: visible; }
+  .ajax-cart-popup__panel { background-color: #fff; width: 90%; max-width: 450px; padding: 20px; position: relative; }
+  .ajax-cart-popup__header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e5e5e5; padding-bottom: 15px; margin-bottom: 20px; }
+  .ajax-cart-popup__header h3 { font-size: 14px; font-weight: bold; text-transform: uppercase; margin: 0; display: flex; align-items: center; gap: 10px; }
+  .ajax-cart-popup__header svg { width: 20px; height: 20px; fill: green; }
+  .ajax-cart-popup__close-btn { background: none; border: none; cursor: pointer; padding: 0; font-size: 24px; line-height: 1; }
+  .ajax-cart-popup__item { display: flex; gap: 15px; margin-bottom: 20px; }
+  .ajax-cart-popup__item-img { width: 80px; height: auto; object-fit: cover; }
+  .ajax-cart-popup__item-details h4 { font-size: 16px; margin: 0 0 5px; }
+  .ajax-cart-popup__item-details p { font-size: 14px; margin: 0; color: #555; }
+  .ajax-cart-popup__summary { border-top: 1px solid #e5e5e5; padding-top: 15px; margin-bottom: 20px; }
+  .ajax-cart-popup__summary-row { display: flex; justify-content: space-between; font-size: 16px; }
+  .ajax-cart-popup__buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .ajax-cart-popup__btn { padding: 12px; text-align: center; text-decoration: none; font-weight: bold; }
+  .ajax-cart-popup__btn--primary { background-color: #000; color: #fff; }
+  .ajax-cart-popup__btn--secondary { background-color: #fff; color: #000; border: 1px solid #000; }
+
+  @media (max-width: 768px) {
+    .product-carousel__container { padding: 0 15px; }
+    .product-carousel__nav { display: none; }
+  }
+
+  /* Badge */
+  .product-card__badge{
+    position:absolute; top:8px; left:8px; z-index:2;
+    display:inline-block; padding:6px 10px;
+    font-size:12px; line-height:1; font-weight:700;
+    color:#fff; background:#111; border-radius:999px;
+    letter-spacing:.2px; text-transform:uppercase;
+  }
+
+/* Precios: antes vs ahora */
+.price--compare{
+  text-decoration: line-through;
+  color:#9aa0a6;
+  margin-right:.5rem;
+  font-weight:600;
+}
+.price--current{
+  color:#000000;
+  font-weight:800;
+}
+
+
+/* Botón y selector con la misma “voz” del header */
+.product-card__button,
+.product-card__variants select {
+  font-family: inherit;
+  font-weight: 800;          /* énfasis similar al h2 */
+  letter-spacing: .06em;     /* tracking */
+  text-transform: {% if section.settings.force_uppercase_ui %}uppercase{% else %}none{% endif %};
+}
+
+/* Opciones del select (lo que se ve dentro del desplegable) */
+.product-card__variants select option {
+  text-transform: inherit;
+}
+
+/* (opcional) ajusta altura / borde del select */
+.product-card__variants select {
+  border-radius: 6px;
+  height: 42px;
+}
+
+
+</style>
+
+<div class="section-{{ section.id }}">
+  <div class="page-width">
+    <div class="product-carousel__header">
+      {% if section.settings.heading != blank %}<h2>{{ section.settings.heading }}</h2>{% endif %}
+      {% if section.settings.subheading != blank %}<div class="rte">{{ section.settings.subheading }}</div>{% endif %}
+    </div>
+
+    <div class="product-carousel__container">
+      <div class="swiper product-carousel">
+        <div class="swiper-wrapper">
+          {% for product in products limit: limit %}
+            <div class="swiper-slide">
+              <div class="product-card" data-product-id="{{ product.id }}">
+                <script type="application/json" data-product-variants-json>{{ product.variants | json }}</script>
+
+                <a href="{{ product.url }}">
+                  <div class="product-card__image-wrapper">
+
+                    {%- comment -%} === Badge de promoción desde metafields === {%- endcomment -%}
+                    {%- assign promo_badge = product.metafields.custom.promo_badge.value | default: product.metafields.custom.promo_badge -%}
+                    {%- assign promo_badge_desc = product.metafields.custom.promo_badge_desc.value | default: product.metafields.custom.promo_badge_desc -%}
+                    {%- assign auto_pct_raw = product.metafields.custom.auto_discount_percent.value | default: product.metafields.custom.auto_discount_percent -%}
+                    {%- assign auto_pct_num = auto_pct_raw | default: 0 | replace: ',', '.' | plus: 0 -%}
+
+                    {%- assign badge_text = '' -%}
+                    {%- if auto_pct_num > 0 -%}
+                      {%- assign badge_text = auto_pct_num | round | append: ' ' | append: section.settings.badge_suffix -%}
+                    {%- elsif promo_badge != blank -%}
+                      {%- assign badge_text = promo_badge -%}
+                    {%- endif -%}
+
+                    {%- if section.settings.show_promo_badge and badge_text != blank -%}
+                      <span class="product-card__badge" {% if promo_badge_desc != blank %}title="{{ promo_badge_desc | escape }}"{% endif %}>{{ badge_text }}</span>
+                    {%- endif -%}
+
+                    <img src="{{ product.featured_image | image_url: width: 400 }}" alt="{{ product.featured_image.alt | escape }}" class="product-card__image product-card__image--primary">
+                    {% if product.images.size > 1 %}
+                      <img src="{{ product.images[1] | image_url: width: 400 }}" alt="{{ product.images[1].alt | escape }}" class="product-card__image product-card__image--secondary">
+                    {% endif %}
+                  </div>
+                </a>
+
+                <a href="{{ product.url }}" class="product-card__title">{{ product.title }}</a>
+                {% if section.settings.show_reviews %}
+                  <div class="product-card__reviews">
+                    <span class="shopify-product-reviews-badge" data-id="{{ product.id }}"></span>
+                  </div>
+                {% endif %}
+
+                {% if section.settings.show_description %}
+                  <p class="product-card__description">{{ product.description | strip_html | truncatewords: 15 }}</p>
+                {% endif %}
+
+                {%- form 'product', product, class: 'product-card__form' -%}
+{%- assign v = product.selected_or_first_available_variant -%}
+{%- assign promo_badge = product.metafields.custom.promo_badge.value | default: product.metafields.custom.promo_badge -%}
+{%- assign auto_pct_raw = product.metafields.custom.auto_discount_percent.value | default: product.metafields.custom.auto_discount_percent -%}
+{%- assign auto_pct_num = auto_pct_raw | default: 0 | replace: ',', '.' | plus: 0 -%}
+{%- assign factor = 100 | minus: auto_pct_num -%}
+{%- assign discounted_cents = v.price | times: factor | divided_by: 100 -%}
+
+<div class="product-card__price"
+     data-price-wrapper
+     data-auto-pct="{{ auto_pct_num }}">
+  <span class="price--compare"
+        data-compare-price
+        {% if auto_pct_num <= 0 %}style="display:none"{% endif %}>
+    {{ v.price | money }}
+  </span>
+  <span class="price--current" data-current-price>
+    {% if auto_pct_num > 0 %}
+      {{ discounted_cents | money }}
+    {% else %}
+      {{ v.price | money }}
+    {% endif %}
+  </span>
+</div>
+
+                  {% if section.settings.show_variants and product.has_only_default_variant == false %}
+  <div class="product-card__variants">
+  {% assign current_id = product.selected_or_first_available_variant.id %}
+  {% assign variants_sorted = product.variants | sort: 'title' %}
+
+  <select name="id" class="product-card__variant-select">
+    {%- comment -%} Primero: disponibles (orden alfabético) {%- endcomment -%}
+    {% for variant in variants_sorted %}
+      {% if variant.available %}
+        <option value="{{ variant.id }}" {% if variant.id == current_id %}selected="selected"{% endif %}>
+          {% if section.settings.force_uppercase_ui %}
+            {{ variant.title | upcase }}
+          {% else %}
+            {{ variant.title }}
+          {% endif %}
+        </option>
+      {% endif %}
+    {% endfor %}
+
+    {%- comment -%} Luego: agotadas (orden alfabético) {%- endcomment -%}
+    {% for variant in variants_sorted %}
+      {% unless variant.available %}
+        <option value="{{ variant.id }}" disabled>
+          {% if section.settings.force_uppercase_ui %}
+            {{ variant.title | upcase }} - AGOTADO
+          {% else %}
+            {{ variant.title }} - Agotado
+          {% endif %}
+        </option>
+      {% endunless %}
+    {% endfor %}
+  </select>
+</div>
+
+{% else %}
+
+                    <input type="hidden" name="id" value="{{ product.selected_or_first_available_variant.id }}">
+                  {% endif %}
+
+<button
+  type="submit"
+  class="product-card__button"
+  data-add-to-cart-button
+  data-cta-available="{{ section.settings.cta_label | default: 'AÑADIR AL CARRITO' }}"
+  data-cta-soldout="{{ section.settings.cta_soldout_label | default: 'AGOTADO' }}"
+  {% if product.selected_or_first_available_variant.available == false %}disabled{% endif %}>
+  <span data-add-to-cart-text>
+    {% if product.selected_or_first_available_variant.available %}
+      {{ section.settings.cta_label | default: 'AÑADIR AL CARRITO' }}
+    {% else %}
+      {{ section.settings.cta_soldout_label | default: 'AGOTADO' }}
+    {% endif %}
+  </span>
+</button>
+                {%- endform -%}
+              </div>
+            </div>
+          {% else %}
+            {% for i in (1..4) %}
+              <div class="swiper-slide">
+                <div class="product-card">
+                  <div class="product-card__image-wrapper" style="background-color: #f5f5f5;"></div>
+                  <h3 class="product-card__title">Producto de ejemplo</h3>
+                  <p class="product-card__price">$19.99</p>
+                  <button class="product-card__button" disabled>Añadir al carrito</button>
+                </div>
+              </div>
+            {% endfor %}
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="product-carousel__nav product-carousel__nav--prev">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" /></svg>
+      </div>
+      <div class="product-carousel__nav product-carousel__nav--next">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" /></svg>
+      </div>
+    </div>
+  </div>
+
+  <div class="ajax-cart-popup" data-ajax-cart-popup>
+    <div class="ajax-cart-popup__overlay" data-popup-close></div>
+    <div class="ajax-cart-popup__panel">
+      <div class="ajax-cart-popup__header">
+        <h3>
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M0 11l2-2 5 5L18 3l2 2L7 18z"/></svg>
+          <span>ARTÍCULO AÑADIDO</span>
+        </h3>
+        <button class="ajax-cart-popup__close-btn" data-popup-close>&times;</button>
+      </div>
+      <div class="ajax-cart-popup__item">
+        <img src="" alt="" class="ajax-cart-popup__item-img" data-popup-image>
+        <div class="ajax-cart-popup__item-details">
+          <h4 data-popup-title></h4>
+          <p data-popup-variant></p>
+          <p data-popup-price></p>
+        </div>
+      </div>
+      <div class="ajax-cart-popup__summary">
+        <div class="ajax-cart-popup__summary-row">
+          <span data-popup-item-count></span>
+          <span data-popup-total></span>
+        </div>
+      </div>
+      <div class="ajax-cart-popup__buttons">
+        <a href="{{ routes.cart_url }}" class="ajax-cart-popup__btn ajax-cart-popup__btn--primary">VER CARRITO</a>
+        <button class="ajax-cart-popup__btn ajax-cart-popup__btn--secondary" data-popup-close>SEGUIR COMPRANDO</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  const sectionId = '{{ section.id }}';
+  const sectionContainer = document.querySelector(`.section-${sectionId}`);
+  if (!sectionContainer) return;
+
+  const shopCurrency = '{{ cart.currency.iso_code | default: "USD" }}';
+  const shopLocale = document.documentElement.lang || 'en';
+  const popup = sectionContainer.querySelector('[data-ajax-cart-popup]');
+
+  const formatMoney = (cents, currency) => {
+    if (typeof cents !== 'number' || typeof currency !== 'string') return '';
+    return new Intl.NumberFormat(shopLocale, { style: 'currency', currency: currency }).format(cents / 100);
+  };
+
+  const openPopup = () => { if (popup) popup.classList.add('is-visible'); };
+  const closePopup = () => { if (popup) popup.classList.remove('is-visible'); };
+
+  if (popup) {
+    const closeButtons = sectionContainer.querySelectorAll('[data-popup-close]');
+    closeButtons.forEach(btn => btn.addEventListener('click', closePopup));
+  }
+
+  const carouselEl = sectionContainer.querySelector('.product-carousel');
+  if (carouselEl) {
+    const swiper = new Swiper(carouselEl, {
+      slidesPerView: 1.5,
+      spaceBetween: 0,
+      loop: false,
+      navigation: {
+        nextEl: `.section-${sectionId} .product-carousel__nav--next`,
+        prevEl: `.section-${sectionId} .product-carousel__nav--prev`
+      },
+      breakpoints: {
+        768: { slidesPerView: {{ section.settings.products_per_view }}, spaceBetween: 0 }
+      }
+    });
+  }
+
+  const productCards = sectionContainer.querySelectorAll('.product-card');
+  productCards.forEach(card => {
+    const productForm = card.querySelector('.product-card__form');
+    if (!productForm) return;
+
+    productForm.addEventListener('submit', async function(event) {
+      event.preventDefault();
+      const button = this.querySelector('[data-add-to-cart-button]');
+      const buttonText = this.querySelector('[data-add-to-cart-text]');
+      const originalButtonText = buttonText ? buttonText.textContent : 'Añadir al carrito';
+
+      button.disabled = true;
+      if (buttonText) buttonText.textContent = 'Añadiendo...';
+
+      try {
+        const formData = new FormData(this);
+        const response = await fetch('/cart/add.js', { method: 'POST', body: formData });
+        const itemData = await response.json();
+        if (!response.ok) throw new Error(itemData.description || 'No se pudo añadir el producto.');
+
+        const cartResponse = await fetch('/cart.js');
+        const cartData = await cartResponse.json();
+
+        if (popup) {
+          const img = itemData.image ? itemData.image.replace(/(\.jpg|\.png|\.gif|\.jpeg)/, '_100x$1') : '';
+          popup.querySelector('[data-popup-image]').src = img;
+          popup.querySelector('[data-popup-title]').textContent = itemData.product_title || 'Producto';
+          popup.querySelector('[data-popup-variant]').textContent = itemData.variant_title || '';
+          popup.querySelector('[data-popup-price]').textContent = formatMoney(itemData.price, shopCurrency);
+          popup.querySelector('[data-popup-item-count]').textContent = `${cartData.item_count} Artículo(s)`;
+          popup.querySelector('[data-popup-total]').textContent = `Total Estimado: ${formatMoney(cartData.total_price, shopCurrency)}`;
+          openPopup();
+        }
+      } catch (error) {
+        console.error('Error al añadir al carrito:', error);
+        alert(error.message);
+      } finally {
+        button.disabled = false;
+        if (buttonText) buttonText.textContent = originalButtonText;
+      }
+    });
+
+    const variantSelect = card.querySelector('.product-card__variant-select');
+    if (variantSelect) {
+      const variantsJson = card.querySelector('[data-product-variants-json]');
+      if (!variantsJson) return;
+      const variantsData = JSON.parse(variantsJson.textContent);
+
+      variantSelect.addEventListener('change', (event) => {
+        const selectedVariant = variantsData.find(v => v.id === parseInt(event.target.value));
+        if (!selectedVariant) return;
+
+        const priceWrapper = card.querySelector('[data-price-wrapper]');
+        const button = card.querySelector('[data-add-to-cart-button]');
+        const buttonText = card.querySelector('[data-add-to-cart-text]');
+        const primaryImage = card.querySelector('.product-card__image--primary');
+
+        if (selectedVariant.featured_image && primaryImage) {
+          primaryImage.src = selectedVariant.featured_image.src.replace(/(\.jpg|\.png|\.gif|\.jpeg)/, '_400x$1');
+        }
+if (priceWrapper) {
+  const autoPct = parseInt(priceWrapper.dataset.autoPct || '0', 10);
+  const compareEl = priceWrapper.querySelector('[data-compare-price]');
+  const currentEl = priceWrapper.querySelector('[data-current-price]');
+
+  if (autoPct > 0) {
+    // Mostrar ANTES (precio base) y AHORA (precio con %)
+    if (compareEl) {
+      compareEl.style.display = 'inline';
+      compareEl.textContent = formatMoney(selectedVariant.price, shopCurrency);
+    }
+    const discounted = Math.round(selectedVariant.price * (100 - autoPct) / 100);
+    if (currentEl) currentEl.textContent = formatMoney(discounted, shopCurrency);
+  } else {
+    // Sin descuento automático → solo el precio actual
+    if (compareEl) compareEl.style.display = 'none';
+    if (currentEl) currentEl.textContent = formatMoney(selectedVariant.price, shopCurrency);
+  }
+}
+     if (button) {
+  const availableLabel = button.getAttribute('data-cta-available') || 'Añadir al carrito';
+  const soldoutLabel   = button.getAttribute('data-cta-soldout')   || 'Agotado';
+  button.disabled = !selectedVariant.available;
+  if (buttonText) buttonText.textContent = selectedVariant.available ? availableLabel : soldoutLabel;
+}
+
+      });
+    }
+  });
+});
+</script>

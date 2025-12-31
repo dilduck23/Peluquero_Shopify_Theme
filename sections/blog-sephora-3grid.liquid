@@ -1,0 +1,189 @@
+{% comment %}
+Row Grid (Sephora x3) — v1
+- 3 columnas en desktop, 2 en tablet, 1 en móvil
+- Imagen arriba (cover) + banda inferior con Título / Texto / CTA (1 línea cada uno)
+- Estilo unificado: Poppins, 1280px, variables --gap/--edge/--vpad
+- Límite de tarjetas configurable (por defecto 3)
+{% endcomment %}
+
+{%- liquid
+  assign limit_cards = section.settings.limit | default: 3
+-%}
+
+<section class="rg3 section-{{ section.id }}"
+  style="
+    --gap:  {{ section.settings.gap  | default: 16 }}px;
+    --edge: {{ section.settings.edge | default: 16 }}px;
+    --vpad: {{ section.settings.vpad | default: 8  }}px;
+  "
+>
+  <div class="rg3__header">
+    {% if section.settings.heading != blank %}
+      <h2 class="rg3__h2">{{ section.settings.heading }}</h2>
+    {% endif %}
+    {% if section.settings.subheading != blank %}
+      <div class="rg3__sub rte">{{ section.settings.subheading }}</div>
+    {% endif %}
+  </div>
+
+  <div class="rg3__grid" role="list">
+    {%- assign count = 0 -%}
+    {%- for block in section.blocks -%}
+      {%- if count >= limit_cards -%}{% break %}{%- endif -%}
+      {%- assign img = block.settings.image -%}
+      {%- assign alt_txt = block.settings.image_alt | default: block.settings.title | default: 'Banner' -%}
+
+      <article class="rg3__card" role="listitem" {{ block.shopify_attributes }}>
+        {% if block.settings.link_url != blank %}
+          <a class="rg3__link" href="{{ block.settings.link_url }}" aria-label="{{ block.settings.link_label | default: block.settings.title | escape }}">
+        {% endif %}
+
+          <!-- Imagen -->
+          <div class="rg3__media">
+            {% if img %}
+              {{ img
+                | image_url: width: 1800
+                | image_tag:
+                    loading: 'lazy',
+                    widths: '600,900,1200,1500,1800',
+                    sizes: '(max-width: 749px) 100vw, (max-width: 1023px) 50vw, 33vw',
+                    class: 'rg3__img',
+                    alt: alt_txt | escape
+              }}
+            {% else %}
+              <div class="rg3__placeholder"></div>
+            {% endif %}
+          </div>
+
+          <!-- Banda -->
+          <div class="rg3__content"
+               style="
+                 --band-bg: {{ block.settings.band_bg | default: '#cddff7' }};
+                 --title:   {{ block.settings.title_color | default: '#111111' }};
+                 --text:    {{ block.settings.text_color  | default: '#222222' }};
+               ">
+            {% if block.settings.title != blank %}
+              <h3 class="rg3__title one-line">{{ block.settings.title }}</h3>
+            {% endif %}
+            {% if block.settings.text != blank %}
+              <p class="rg3__text one-line">{{ block.settings.text }}</p>
+            {% endif %}
+            {% if block.settings.link_label != blank and block.settings.link_url != blank %}
+              <span class="rg3__cta one-line">{{ block.settings.link_label }} ▸</span>
+            {% endif %}
+          </div>
+
+        {% if block.settings.link_url != blank %}</a>{% endif %}
+      </article>
+
+      {%- assign count = count | plus: 1 -%}
+    {%- endfor -%}
+  </div>
+</section>
+
+<style>
+.section-{{ section.id }}{
+  --ff:'Poppins', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans';
+  max-width:1280px;
+  margin:24px auto;               /* compacto, como el resto */
+  padding:0 var(--edge);
+  font-family:var(--ff);
+}
+
+/* Header */
+.section-{{ section.id }} .rg3__header{display:flex;flex-direction:column;gap:6px;padding:var(--vpad) 0 var(--vpad)}
+.section-{{ section.id }} .rg3__h2{margin:0;font-weight:800;font-size:22px}
+.section-{{ section.id }} .rg3__sub{font-size:14px;color:#4b5563}
+
+/* Grid 3-2-1 */
+.section-{{ section.id }} .rg3__grid{
+  display:grid;
+  gap:var(--gap);
+  grid-template-columns:1fr;       /* mobile */
+}
+@media (min-width:750px){
+  .section-{{ section.id }} .rg3__grid{ grid-template-columns:repeat(2,1fr); }
+}
+@media (min-width:1024px){
+  .section-{{ section.id }} .rg3__grid{ grid-template-columns:repeat(3,1fr); }
+}
+
+/* Card */
+.section-{{ section.id }} .rg3__card{
+  background:#fff;border-radius:6px;overflow:hidden;
+  box-shadow:0 2px 10px rgba(0,0,0,.06);
+  display:flex;flex-direction:column;
+}
+.section-{{ section.id }} .rg3__link{display:flex;flex-direction:column;min-height:100%;text-decoration:none;color:inherit}
+
+/* Imagen: relación aproximada del diseño (545x363). Usamos wrapper con 66.6% */
+.section-{{ section.id }} .rg3__media{
+  position:relative;width:100%;padding-top:66.6%;
+  background:#f5f5f5;
+}
+.section-{{ section.id }} .rg3__img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.section-{{ section.id }} .rg3__placeholder{position:absolute;inset:0;background:repeating-linear-gradient(45deg,#eee,#eee 10px,#f6f6f6 10px,#f6f6f6 20px)}
+
+/* Banda inferior (alto flexible, pero consistente) */
+.section-{{ section.id }} .rg3__content{
+  background:var(--band-bg); color:var(--text);
+  padding:16px; display:flex; flex-direction:column; gap:6px;
+  min-height:130px;                 /* desktop feel */
+}
+@media (max-width:1023px){
+  .section-{{ section.id }} .rg3__content{ min-height:110px; padding:14px; gap:5px; }
+}
+@media (max-width:749px){
+  .section-{{ section.id }} .rg3__content{ min-height:96px;  padding:12px; gap:4px; }
+}
+
+/* Tipografías: 1 línea */
+.section-{{ section.id }} .one-line{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.section-{{ section.id }} .rg3__title{margin:0;color:var(--title);font-weight:800;line-height:1.2;font-size:clamp(18px,1.6vw,22px)}
+.section-{{ section.id }} .rg3__text{margin:0;line-height:1.35;font-size:14px;opacity:.95}
+.section-{{ section.id }} .rg3__cta{margin-top:auto;display:inline-block;font-weight:800;font-size:13px;border-bottom:1px solid currentColor;color:var(--title);padding-bottom:1px}
+@media (max-width:749px){
+  .section-{{ section.id }} .rg3__title{font-size:clamp(16px,4.6vw,18px);line-height:1.15}
+  .section-{{ section.id }} .rg3__text{font-size:12px;line-height:1.25}
+  .section-{{ section.id }} .rg3__cta{font-size:12px}
+}
+</style>
+
+{% schema %}
+{
+  "name": "Row Grid (Sephora x3)",
+  "settings": [
+    { "type": "text", "id": "heading", "label": "Título", "default": "New & Trending" },
+    { "type": "richtext", "id": "subheading", "label": "Subtítulo" },
+
+    { "type": "range", "id": "limit", "label": "Máximo de tarjetas a mostrar", "min": 1, "max": 12, "step": 1, "default": 3 },
+
+    { "type": "header", "content": "Espaciados" },
+    { "type": "range", "id": "gap",  "label": "Espacio entre tarjetas (px)", "min": 8, "max": 32, "step": 1, "default": 16 },
+    { "type": "range", "id": "edge", "label": "Padding lateral (px)", "min": 0, "max": 40, "step": 1, "default": 16 },
+    { "type": "range", "id": "vpad", "label": "Padding vertical (px)", "min": 0, "max": 40, "step": 1, "default": 8 }
+  ],
+  "blocks": [
+    {
+      "type": "card",
+      "name": "Tarjeta",
+      "settings": [
+        { "type": "image_picker", "id": "image", "label": "Imagen" },
+        { "type": "text", "id": "image_alt", "label": "Alt de imagen", "default": "Imagen de la tarjeta" },
+
+        { "type": "text", "id": "title", "label": "Título (1 línea)", "default": "Mini Sets for the Holidays" },
+        { "type": "text", "id": "text",  "label": "Subtítulo (1 línea)", "default": "Little gifts they’ll love at just-right prices." },
+
+        { "type": "text", "id": "link_label", "label": "Texto del botón (1 línea)", "default": "SHOP NOW" },
+        { "type": "url",  "id": "link_url", "label": "Enlace" },
+
+        { "type": "color", "id": "band_bg",     "label": "Color de la banda",      "default": "#b9cdf0" },
+        { "type": "color", "id": "title_color",  "label": "Color del título/CTA",   "default": "#111111" },
+        { "type": "color", "id": "text_color",   "label": "Color del texto",        "default": "#222222" }
+      ]
+    }
+  ],
+  "max_blocks": 12,
+  "presets": [{ "name": "Row Grid (Sephora x3)" }]
+}
+{% endschema %}

@@ -1,0 +1,165 @@
+{%- assign current_variant = product.selected_or_first_available_variant -%}
+{%- assign product_form_id = 'product-form-sephi-' | append: section.id -%}
+
+<div class="sephi-form-container">
+  {% comment %} AGREGADO: ID dinámico para evitar conflictos {% endcomment %}
+  {% form 'product', product, id: product_form_id, class: 'sephi-form' %}
+    <input type="hidden" name="id" value="{{ current_variant.id }}" id="final-variant-id-{{ section.id }}">
+
+    {% unless product.has_only_default_variant %}
+      {%- for option in product.options_with_values -%}
+        {% assign sorted_values = option.values | sort %}
+        {% assign available_list = '' %}
+        {% assign soldout_list = '' %}
+
+        {% for value in sorted_values %}
+          {% assign is_available = false %}
+          {% for variant in product.variants %}
+            {% if variant.options contains value and variant.available %}
+              {% assign is_available = true %}
+              {% break %}
+            {% endif %}
+          {% endfor %}
+
+          {% if is_available %}
+            {% assign available_list = available_list | append: value | append: '|||' %}
+          {% else %}
+            {% assign soldout_list = soldout_list | append: value | append: '|||' %}
+          {% endif %}
+        {% endfor %}
+
+        {% assign av_array = available_list | split: '|||' %}
+        {% assign so_array = soldout_list | split: '|||' %}
+        {% assign final_values = av_array | concat: so_array %}
+
+        {% if final_values.size == 0 %}
+          {% assign final_values = option.values | sort %}
+        {% endif %}
+
+        <div class="sephi-option-wrapper js-option-wrapper" data-index="option{{ forloop.index }}">
+          <div class="option-header">
+            <span class="option-label">
+              {{- option.name }}: <strong class="selection-text">{{ option.selected_value }}</strong></span
+            >
+          </div>
+
+          {% if option.values.size > 4 %}
+            <div class="sephi-select-wrapper">
+              <select class="sephi-single-option-selector" name="option{{ option.position }}">
+                {% for value in final_values %}
+                  {% assign value_clean = value | strip %}
+                  {% if value_clean != blank %}
+                    {% assign is_sold_out = false %}
+                    {% if soldout_list contains value_clean %}{% assign is_sold_out = true %}{% endif %}
+                    <option
+                      value="{{ value_clean | escape }}"
+                      {% if option.selected_value == value_clean %}
+                        selected="selected"
+                      {% endif %}
+                      class="{% if is_sold_out %}sold-out-option{% endif %}"
+                    >
+                      {{ value_clean -}}
+                      {%- if is_sold_out %} - Agotado{% endif %}
+                    </option>
+                  {% endif %}
+                {% endfor %}
+              </select>
+              <svg class="select-chevron" width="12" height="8" viewBox="0 0 12 8" fill="none">
+                <path d="M1 1L6 6L11 1" stroke="#000000" stroke-width="1.5"/>
+              </svg>
+            </div>
+
+          {% else %}
+            <div class="option-values view-grid">
+              {% for value in final_values %}
+                {% assign value_clean = value | strip %}
+                {% if value_clean != blank %}
+                  {% assign is_sold_out = false %}
+                  {% if soldout_list contains value_clean %}{% assign is_sold_out = true %}{% endif %}
+
+                  {% assign swatch_image_url = '' %}
+                  {% for variant in product.variants %}
+                    {% if variant.options contains value_clean %}
+                      {% if variant.metafields.custom.imagen_variante_portada != blank %}
+                        {% assign swatch_image_url = variant.metafields.custom.imagen_variante_portada
+                          | image_url: width: 100
+                        %}
+                        {% break %}
+                      {% endif %}
+                    {% endif %}
+                  {% endfor %}
+
+                  <label class="swatch-item {% if option.selected_value == value_clean %}selected{% endif %} {% if is_sold_out %}is-sold-out{% endif %}">
+                    {% comment %} AGREGADO: form attribute para vincular input fuera de lugar si fuera necesario {% endcomment %}
+                    <input
+                      type="radio"
+                      form="{{ product_form_id }}"
+                      name="option{{ option.position }}"
+                      value="{{ value_clean | escape }}"
+                      {% if option.selected_value == value_clean %}
+                        checked
+                      {% endif %}
+                      class="visually-hidden"
+                    >
+                    <span
+                      class="swatch-visual"
+                      style="
+                        background-color: {{ value_clean | handle }};
+                        background-image: url('{% if swatch_image_url != blank %}{{ swatch_image_url }}{% else %}{{ value_clean | handle | append: '.png' | file_url }}{% endif %}');
+                      "
+                    >
+                    </span>
+                    <span class="swatch-label">{{ value_clean }}</span>
+                  </label>
+                {% endif %}
+              {% endfor %}
+            </div>
+          {% endif %}
+        </div>
+      {%- endfor -%}
+    {% endunless %}
+
+    {% assign max_qty = 10 %}
+    {% if current_variant.inventory_management == 'shopify' and current_variant.inventory_policy == 'deny' %}
+      {% if current_variant.inventory_quantity < 10 and current_variant.inventory_quantity > 0 %}
+        {% assign max_qty = current_variant.inventory_quantity %}
+      {% endif %}
+    {% endif %}
+
+    <div class="sephi-atc-pill {% unless current_variant.available %}disabled{% endunless %}">
+      <div class="pill-qty-wrapper">
+        {% comment %} AGREGADO: ID único al select {% endcomment %}
+        <select name="quantity" id="Quantity-{{ section.id }}" class="pill-qty-select">
+          {% for i in (1..max_qty) %}
+            <option value="{{ i }}">{{ i }}</option>
+          {% endfor %}
+        </select>
+        <svg class="pill-chevron" width="10" height="6" viewBox="0 0 10 6" fill="none">
+          <path d="M1 1L5 5L9 1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div class="pill-separator"></div>
+      <button
+        type="submit"
+        name="add"
+        class="pill-add-btn"
+        {% unless current_variant.available %}
+          disabled
+        {% endunless %}
+      >
+        {% if current_variant.available %}
+          <span class="btn-title">Añadir al Carrito</span>
+          <span class="btn-subtitle">Envío Disponible</span>
+        {% else %}
+          <span class="btn-title">Agotado</span>
+          <span class="btn-subtitle">Notificarme</span>
+        {% endif %}
+      </button>
+    </div>
+  {% endform %}
+</div>
+
+{% comment %} AGREGADO: ID único al script JSON {% endcomment %}
+<script type="application/json" id="ProductJson-{{ section.id }}">
+  {{ product.variants | json }}
+</script>

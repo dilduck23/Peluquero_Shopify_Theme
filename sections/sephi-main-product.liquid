@@ -1,0 +1,157 @@
+{{ 'sephi-product.css' | asset_url | stylesheet_tag }}
+<script src="{{ 'sephi-product.js' | asset_url }}" defer="defer"></script>
+
+<div class="sephi-product-container page-width" data-section-id="{{ section.id }}">
+  <div class="sephi-grid">
+    {% comment %} --- COLUMNA IZQUIERDA: GALERÍA --- {% endcomment %}
+    <div class="sephi-media-wrapper">
+      {% render 'sephi-product-media', product: product %}
+    </div>
+
+    {% comment %} --- COLUMNA DERECHA: INFORMACIÓN --- {% endcomment %}
+    <div class="sephi-info-wrapper">
+      {% comment %} 1. MARCA {% endcomment %}
+      <div class="sephi-vendor">
+        {{ product.vendor | link_to_vendor }}
+      </div>
+
+      {% comment %} 2. TÍTULO {% endcomment %}
+      <h1 class="sephi-title">{{ product.title }}</h1>
+
+      {% comment %} 3. SKU {% endcomment %}
+      <div class="sephi-sku-container">
+        <span class="sku-label">SKU:</span>
+        <span class="sku-value" id="current-sku">
+          {{ product.selected_or_first_available_variant.sku }}
+        </span>
+      </div>
+
+      {% comment %} 4. STOCK MESSAGE {% endcomment %}
+      <div class="sephi-stock-message" id="stock-display">
+        {% assign current_qty = product.selected_or_first_available_variant.inventory_quantity %}
+        {% if current_qty > 0 and current_qty < 5 %}
+          <span class="stock-urgent">¡SOLO QUEDAN {{ current_qty }} EN STOCK!</span>
+        {% elsif current_qty >= 5 and current_qty < 12 %}
+          <span class="stock-low">{{ current_qty }} disponibles</span>
+        {% endif %}
+      </div>
+
+      {% comment %} MAPA DE INVENTARIO PARA JS {% endcomment %}
+      <script>
+        window.sephi_inventory_map = {
+          {% for variant in product.variants %}
+            "{{ variant.id }}": {
+              "qty": {{ variant.inventory_quantity | default: 0 }},
+              "policy": "{{ variant.inventory_policy }}"
+            }{% unless forloop.last %},{% endunless %}
+          {% endfor %}
+        };
+      </script>
+
+      {% comment %} 5. REVIEWS {% endcomment %}
+      <div class="sephi-reviews" style="margin-bottom: 10px; min-height: 20px;">
+        {% assign review_count = product.metafields.reviews.rating_count | plus: 0 %}
+        {% if review_count > 0 %}
+          {% render 'judgeme_widgets',
+            widget_type: 'judgeme_preview_badge',
+            jm_style: '',
+            concierge_install: true,
+            product: product
+          %}
+        {% else %}
+          <a
+            href="#judgeme_product_reviews"
+            style="text-decoration: underline; cursor: pointer; color: inherit; font-size: 14px;"
+          >
+            Sé el primero en dejar tu reseña
+          </a>
+        {% endif %}
+        {% if product.metafields.judgeme.badge %}
+          <div style="display:none" class="jdgm-widget jdgm-preview-badge" data-id="{{ product.id }}">
+            {{ product.metafields.judgeme.badge }}
+          </div>
+        {% endif %}
+      </div>
+
+      {% comment %} 6. PRECIO {% endcomment %}
+      <div class="sephi-price" id="price-{{ section.id }}">
+        <span class="price-item regular">{{ product.selected_or_first_available_variant.price | money }}</span>
+        {% if product.selected_or_first_available_variant.compare_at_price
+            > product.selected_or_first_available_variant.price
+        %}
+          <span class="price-item compare">
+            {{- product.selected_or_first_available_variant.compare_at_price | money -}}
+          </span>
+        {% endif %}
+      </div>
+
+      {% comment %} 7. DESCRIPCIÓN (MOVIDA AQUÍ PARA ESCRITORIO) {% endcomment %}
+      <div class="sephi-description rte">
+        {{ product.description }}
+      </div>
+
+      <div class="sephi-installments">
+        {{ form | payment_terms }}
+      </div>
+
+      {% comment %} 8. CAJA DE ACCIÓN (VARIANTES + BOTÓN) {% endcomment %}
+      <div class="sephi-action-box">
+        {% render 'sephi-product-form', product: product, section_id: section.id %}
+      </div>
+
+      {% if product.metafields.custom.popular_text != blank %}
+        <div class="sephi-popular-badge">🔥 {{ product.metafields.custom.popular_text }}</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{% comment %}
+  =========================================
+  MODALES DE CARRITO (HTML)
+  =========================================
+{% endcomment %}
+
+<div id="mobile-cart-popup" class="mobile-cart-popup">
+  <div class="mobile-cart-header">
+    <span class="mobile-cart-title">Agregado al carrito</span>
+    <button id="cart-popup-close" class="mobile-cart-close">✕</button>
+  </div>
+  <div id="mobile-cart-items" class="mobile-cart-body"></div>
+  <div class="mobile-cart-footer">
+    <div class="mobile-cart-subtotal-row">
+      <span>Subtotal:</span>
+      <span id="mobile-cart-subtotal"></span>
+    </div>
+    <a href="/checkout" class="mobile-cart-checkout-btn">Pagar Ahora</a>
+  </div>
+</div>
+
+<div id="desktop-cart-drawer" class="desktop-cart-drawer">
+  <div id="desktop-cart-overlay" class="cart-drawer__overlay"></div>
+  <div class="cart-drawer__content">
+    <div class="cart-drawer__header">
+      <h2 class="cart-drawer__title">Tu Carrito (<span id="desktop-cart-count">0</span>)</h2>
+      <button id="desktop-cart-close" class="cart-drawer__close">✕</button>
+    </div>
+    <div id="desktop-cart-items" class="cart-drawer__body"></div>
+    <div class="cart-drawer__footer">
+      <div class="cart-drawer__subtotal">
+        <span>Subtotal</span>
+        <span id="desktop-cart-subtotal"></span>
+      </div>
+      <a href="/checkout" class="button button--primary full-width">Finalizar Compra</a>
+    </div>
+  </div>
+</div>
+
+{% comment %}
+  SCHEMA SIEMPRE AL FINAL
+{% endcomment %}
+{% schema %}
+{
+  "name": "Sephi Product Page",
+  "settings": [],
+  "presets": [{ "name": "Sephi Product Layout" }]
+}
+{% endschema %}

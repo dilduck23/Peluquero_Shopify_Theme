@@ -1,0 +1,168 @@
+{% comment %}
+  Event CTA + Description — versión 100% funcional
+  Crea un checkout limpio solo con la variante seleccionada.
+{% endcomment %}
+
+{% assign event_product = article.metafields.custom.event_product.value %}
+
+<section class="event-cta-desc section-{{ section.id }}">
+  <div class="event-cta-desc__wrap">
+    <h2 class="event-cta-desc__h2">{{ section.settings.title | default: 'Reserva tu cupo' }}</h2>
+
+    {% if event_product %}
+      {%- assign buy_v = nil -%}
+      {%- assign wait_v = nil -%}
+
+      {%- for v in event_product.variants -%}
+        {%- assign vt = v.title | downcase -%}
+
+        {% if buy_v == nil %}
+          {% if vt contains 'compra' or vt contains 'comprar' or vt contains 'asiento' or vt contains 'reserva' %}
+            {% assign buy_v = v %}
+          {% endif %}
+        {% endif %}
+
+        {% if wait_v == nil %}
+          {% if vt contains 'gratis' or vt contains 'espera' or vt contains 'lista' %}
+            {% assign wait_v = v %}
+          {% endif %}
+        {% endif %}
+      {%- endfor -%}
+
+      <div class="event-cta-desc__btns">
+        {% if buy_v %}
+          <button class="event-btn event-btn--primary"
+                  data-variant="{{ buy_v.id }}"
+                  data-label="comprar">
+            {% assign price = buy_v.price | plus: 0 %}
+            {% if price > 0 %}
+              Comprar asiento — {{ price | money }}
+            {% else %}
+              Comprar asiento — {{ 0 | money }}
+            {% endif %}
+          </button>
+        {% endif %}
+
+        {% if section.settings.show_waitlist and wait_v %}
+          <button class="event-btn event-btn--ghost"
+                  data-variant="{{ wait_v.id }}"
+                  data-label="espera">
+            Inscríbete Gratis
+          </button>
+        {% endif %}
+      </div>
+    {% else %}
+      <p class="event-cta-desc__notice">
+        Vincula un producto en el metafield <strong>custom.event_product</strong> para habilitar la compra/registro.
+      </p>
+    {% endif %}
+
+    <div class="event-cta-desc__content rte">
+      {{ article.content }}
+    </div>
+  </div>
+</section>
+
+<style>
+  .section-{{ section.id }}{
+    --edge: clamp(16px, 5vw, 155px);
+    --vpad: 28px;
+    font-family: Poppins, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+  }
+  .section-{{ section.id }} .event-cta-desc__wrap{
+    padding: var(--vpad) var(--edge);
+    max-width: 1400px;
+    margin: 0 auto;
+  }
+  .section-{{ section.id }} .event-cta-desc__h2{
+    margin: 0 0 16px;
+    font-weight: 800;
+    font-size: clamp(22px, 3.2vw, 32px);
+  }
+  .section-{{ section.id }} .event-cta-desc__btns{
+    display: flex;
+    gap: 14px;
+    flex-wrap: wrap;
+    margin: 16px 0 28px;
+  }
+  .section-{{ section.id }} .event-btn{
+    border-radius: 12px;
+    padding: 14px 18px;
+    font-weight: 700;
+    font-size: 14px;
+    cursor: pointer;
+    transition: all .15s ease;
+  }
+  .section-{{ section.id }} .event-btn--primary{
+    background:#111; color:#fff; border:1px solid #111;
+  }
+  .section-{{ section.id }} .event-btn--primary:hover{transform: translateY(-1px);}
+  .section-{{ section.id }} .event-btn--ghost{
+    background:#fff; color:#111; border:1px solid #111;
+  }
+  .section-{{ section.id }} .event-btn--ghost:hover{
+    background:#111; color:#fff;
+  }
+  .section-{{ section.id }} .event-cta-desc__content{
+    color:#222;
+    font-size:16px;
+    line-height:1.7;
+  }
+
+/* ✅ Forzar Poppins en botones y textos del bloque */
+.section-{{ section.id }} .event-btn,
+.section-{{ section.id }} .event-btn *,
+.section-{{ section.id }} .event-cta-desc__wrap,
+.section-{{ section.id }} .event-cta-desc__wrap * {
+  font-family: 'Poppins', system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif !important;
+  letter-spacing: 0.3px;
+}
+
+</style>
+
+<script>
+(function(){
+  const root = document.querySelector('.section-{{ section.id }}');
+  if(!root) return;
+
+  async function startCheckout(variantId){
+    try{
+      // Limpia carrito
+      await fetch('/cart/clear.js', { method:'POST' });
+
+      // Agrega solo esta variante
+      await fetch('/cart/add.js', {
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ items:[{ id:Number(variantId), quantity:1 }] })
+      });
+
+      // Redirige al checkout directo
+      window.location.href = '/checkout';
+    }catch(e){
+      console.error('Error al iniciar checkout:', e);
+    }
+  }
+
+  root.querySelectorAll('.event-btn').forEach(btn=>{
+    btn.addEventListener('click', (e)=>{
+      e.preventDefault();
+      const variantId = btn.getAttribute('data-variant');
+      if(variantId) startCheckout(variantId);
+    });
+  });
+})();
+</script>
+
+{% schema %}
+{
+  "name": "Evento CTA + Descripcion",
+  "settings": [
+    { "type": "text", "id": "title", "label": "Título", "default": "Reserva tu cupo" },
+    { "type": "checkbox", "id": "show_waitlist", "label": "Mostrar botón de Lista de espera (si existe variante gratis)", "default": true }
+  ],
+  "presets": [
+    { "name": "Evento • CTA + Descripción" }
+  ]
+}
+{% endschema %}

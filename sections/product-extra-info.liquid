@@ -1,0 +1,123 @@
+{% comment %}
+  Sección: Información Adicional (Collapsible Rows)
+  - Renderiza SOLO si hay al menos una fila con contenido (HTML) no vacío.
+  - Grid: 1 columna en mobile / 2 columnas en desktop.
+{% endcomment %}
+
+{%- liquid
+  assign has_rows = false
+  for b in section.blocks
+    if b.type == 'collapsible_row'
+      assign html = b.settings.row_html | strip
+      if html != ''
+        assign has_rows = true
+        break
+      endif
+    endif
+  endfor
+-%}
+
+{% if has_rows %}
+<section class="info-extra section-{{ section.id }}">
+  <div class="info-extra__wrap page-width">
+    <header class="info-extra__header">
+      <h2 class="info-extra__title">{{ section.settings.title | default: 'Información Adicional' }}</h2>
+      {% if section.settings.subtitle != blank %}
+        <p class="info-extra__subtitle">{{ section.settings.subtitle }}</p>
+      {% endif %}
+    </header>
+
+    <div class="info-extra__grid">
+      {% for block in section.blocks %}
+        {% if block.type == 'collapsible_row' %}
+          {% assign row_html_clean = block.settings.row_html | strip %}
+          {% if row_html_clean != '' %}
+            <div class="info-extra__col" {{ block.shopify_attributes }}>
+              <details class="ix-row" {% if block.settings.open_by_default %}open{% endif %}>
+                <summary class="ix-row__summary">
+                  <span class="ix-row__title">{{ block.settings.row_title | default: 'Detalle' }}</span>
+                  <span class="ix-row__chev" aria-hidden="true">
+                    <svg class="ix-row__chev-svg" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="6 9 12 15 18 9"></polyline>
+                    </svg>
+                  </span>
+                </summary>
+                <div class="ix-row__content rte">
+                  {{ block.settings.row_html }}
+                </div>
+              </details>
+            </div>
+          {% endif %}
+        {% endif %}
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<style>
+  .section-{{ section.id }} { --ix-gap: 18px; --ix-edge: 16px; }
+  .section-{{ section.id }} .page-width { padding-left: var(--ix-edge); padding-right: var(--ix-edge); }
+
+  .info-extra__header { margin-bottom: 14px; }
+  .info-extra__title { font-size: clamp(18px, 2.4vw, 24px); font-weight: 800; margin: 0 0 6px; }
+  .info-extra__subtitle { color: #6B7280; font-size: 14px; margin: 0; }
+
+  .info-extra__grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--ix-gap);
+  }
+  @media (min-width: 990px) {
+    .info-extra__grid { grid-template-columns: 1fr 1fr; }
+  }
+
+  .ix-row {
+    border: 1px solid #E5E7EB;
+    border-radius: 10px;
+    background: #fff;
+    overflow: hidden;
+  }
+
+  .ix-row__summary {
+    list-style: none;
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 14px 16px;
+    cursor: pointer;
+  }
+  .ix-row__summary::-webkit-details-marker { display: none; }
+  .ix-row__title { font-size: 15px; font-weight: 700; }
+  .ix-row__chev-svg { transition: transform .25s ease; }
+  details[open] .ix-row__chev-svg { transform: rotate(180deg); }
+
+  .ix-row__content {
+    padding: 0 16px 14px;
+    color: #111827;
+    font-size: 14px;
+  }
+</style>
+
+{% schema %}
+{
+  "name": "Info Producto",
+  "settings": [
+    { "type": "text", "id": "title", "label": "Título", "default": "Información Adicional" },
+    { "type": "text", "id": "subtitle", "label": "Subtítulo (opcional)" }
+  ],
+  "blocks": [
+    {
+      "type": "collapsible_row",
+      "name": "Fila colapsable",
+      "settings": [
+        { "type": "text", "id": "row_title", "label": "Título de la fila", "default": "Título" },
+        { "type": "liquid", "id": "row_html", "label": "Contenido (HTML/Liquid)", "info": "Escribe HTML válido (p. ej. <ul><li>…</li></ul>). Solo se mostrará si no está vacío." },
+        { "type": "checkbox", "id": "open_by_default", "label": "Abrir por defecto", "default": false }
+      ]
+    }
+  ],
+  "max_blocks": 12,
+  "presets": [
+    { "name": "Info Producto" }
+  ]
+}
+{% endschema %}

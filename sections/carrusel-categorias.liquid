@@ -1,0 +1,404 @@
+{% comment %}
+  ============================================================================
+  Sección: Carrusel de Categorías v2.1
+  Actualización: 
+  - Se revirtió el script de JS a la versión estable (sin MutationObserver).
+  - Se añadió la opción para alinear el contenido de la tarjeta.
+  ============================================================================
+{% endcomment %}
+
+<link rel="stylesheet" href="https://unpkg.com/swiper@8/swiper-bundle.min.css" />
+<script src="https://unpkg.com/swiper@8/swiper-bundle.min.js"></script>
+
+{%- liquid
+  assign heading_font = section.settings.heading_font
+  assign subheading_font = section.settings.subheading_font
+-%}
+
+{% schema %}
+{
+  "name": "Carrusel de Categorías",
+  "tag": "section",
+  "settings": [
+    {
+      "type": "header",
+      "content": "Contenido del Encabezado"
+    },
+    {
+      "type": "text",
+      "id": "heading",
+      "label": "Título",
+      "default": "BEST FOR YOUR UNIQUE HAIR TYPE"
+    },
+    {
+      "type": "font_picker",
+      "id": "heading_font",
+      "label": "Tipografía del Título",
+      "default": "sans-serif"
+    },
+    {
+      "type": "checkbox",
+      "id": "heading_uppercase",
+      "label": "Convertir título a mayúsculas",
+      "default": true
+    },
+    {
+      "type": "range",
+      "id": "heading_font_size",
+      "label": "Tamaño Título (Desktop)",
+      "min": 12, "max": 40, "step": 1, "unit": "px", "default": 16
+    },
+    {
+      "type": "range",
+      "id": "heading_font_size_tablet",
+      "label": "Tamaño Título (Tablet)",
+      "min": 12, "max": 36, "step": 1, "unit": "px", "default": 15
+    },
+    {
+      "type": "range",
+      "id": "heading_font_size_mobile",
+      "label": "Tamaño Título (Móvil)",
+      "min": 12, "max": 32, "step": 1, "unit": "px", "default": 14
+    },
+    {
+      "type": "text",
+      "id": "subheading",
+      "label": "Subtítulo",
+      "default": "100% vegan products designed to enhance your hair's natural beauty."
+    },
+    {
+      "type": "font_picker",
+      "id": "subheading_font",
+      "label": "Tipografía del Subtítulo",
+      "default": "sans-serif"
+    },
+    {
+      "type": "range",
+      "id": "subheading_font_size",
+      "label": "Tamaño Subtítulo (Desktop)",
+      "min": 12, "max": 30, "step": 1, "unit": "px", "default": 16
+    },
+    {
+      "type": "range",
+      "id": "subheading_font_size_tablet",
+      "label": "Tamaño Subtítulo (Tablet)",
+      "min": 12, "max": 28, "step": 1, "unit": "px", "default": 15
+    },
+    {
+      "type": "range",
+      "id": "subheading_font_size_mobile",
+      "label": "Tamaño Subtítulo (Móvil)",
+      "min": 12, "max": 26, "step": 1, "unit": "px", "default": 14
+    },
+    {
+      "type": "header",
+      "content": "Configuración del Carrusel"
+    },
+    {
+      "type": "range",
+      "id": "slides_per_view",
+      "label": "Tarjetas por vista (Escritorio)",
+      "min": 2,
+      "max": 5,
+      "step": 1,
+      "default": 3
+    },
+    {
+      "type": "select",
+      "id": "card_content_alignment",
+      "label": "Alineación del Contenido de la Tarjeta",
+      "options": [
+        { "value": "left", "label": "Izquierda" },
+        { "value": "center", "label": "Centro" },
+        { "value": "right", "label": "Derecha" }
+      ],
+      "default": "center"
+    }
+  ],
+  "blocks": [
+    {
+      "type": "category_card",
+      "name": "Tarjeta de Categoría",
+      "settings": [
+        {
+          "type": "image_picker",
+          "id": "image",
+          "label": "Imagen"
+        },
+        {
+          "type": "text",
+          "id": "card_title",
+          "label": "Título de la tarjeta",
+          "default": "FOR DRY HAIR"
+        },
+        {
+          "type": "text",
+          "id": "card_description",
+          "label": "Descripción de la tarjeta",
+          "default": "Lavish dry hair with hydration."
+        },
+        {
+          "type": "text",
+          "id": "button_text",
+          "label": "Texto del botón",
+          "default": "SHOP NOW"
+        },
+        {
+          "type": "url",
+          "id": "button_link",
+          "label": "Enlace"
+        }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "Carrusel de Categorías",
+      "blocks": [
+        { "type": "category_card" },
+        { "type": "category_card" },
+        { "type": "category_card" }
+      ]
+    }
+  ]
+}
+{% endschema %}
+
+<style>
+  .category-carousel__section-{{ section.id }} {
+    padding: 50px 0;
+  }
+  .category-carousel__header {
+    text-align: center;
+    margin-bottom: 40px;
+  }
+  .category-carousel__heading {
+    letter-spacing: 0.1em;
+    margin: 0 0 10px;
+    font-family: {{ heading_font.family }}, {{ heading_font.fallback_families }};
+    font-style: {{ heading_font.style }};
+    font-weight: {{ heading_font.weight }};
+    font-size: {{ section.settings.heading_font_size }}px;
+    text-transform: {% if section.settings.heading_uppercase %}uppercase{% else %}none{% endif %};
+  }
+  .category-carousel__subheading {
+    color: #555;
+    max-width: 550px;
+    margin: 0 auto;
+    font-family: {{ subheading_font.family }}, {{ subheading_font.fallback_families }};
+    font-style: {{ subheading_font.style }};
+    font-weight: {{ subheading_font.weight }};
+    font-size: {{ section.settings.subheading_font_size }}px;
+  }
+  .category-carousel__container {
+    position: relative;
+    padding: 0 50px;
+  }
+  .category-carousel .swiper-slide {
+    text-align: center;
+  }
+  .category-card__link {
+    text-decoration: none;
+    color: inherit;
+    display: block;
+  }
+  .category-card__image-wrapper {
+    position: relative;
+    padding-top: 100%; /* Aspect ratio 1:1 */
+    background-color: #f5f5f5;
+    overflow: hidden;
+  }
+  .category-card__image {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.4s ease;
+  }
+  .category-card__link:hover .category-card__image {
+    transform: scale(1.05);
+  }
+  .category-card__content {
+    padding-top: 20px;
+    text-align: {{ section.settings.card_content_alignment }}; /* <-- AQUÍ SE APLICA LA NUEVA ALINEACIÓN */
+  }
+  .category-card__title {
+    font-size: 14px;
+    font-weight: bold;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin: 0 0 5px;
+  }
+  .category-card__description {
+    font-size: 14px;
+    color: #555;
+    margin: 0 0 15px;
+  }
+  .category-card__button {
+    display: inline-block;
+    padding: 8px 15px;
+    border: 1px solid #000;
+    font-size: 12px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    background-color: transparent;
+    transition: background-color 0.3s, color 0.3s;
+  }
+  .category-card__button:hover {
+    background-color: #000;
+    color: #fff;
+  }
+  .category-carousel__nav {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 40px;
+    height: 40px;
+    margin-top: -30px;
+    background-color: rgba(255, 255, 255, 0.8);
+    border-radius: 50%;
+    cursor: pointer;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+  }
+  .category-carousel__nav--prev { left: 10px; }
+  .category-carousel__nav--next { right: 10px; }
+  .category-carousel__nav.swiper-button-disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+  }
+  .category-carousel__nav svg { width: 20px; height: 20px; }
+  
+  /* Responsive */
+  @media screen and (max-width: 991px) {
+    .category-carousel__container {
+      padding: 0 15px;
+    }
+    .category-carousel__heading {
+      font-size: {{ section.settings.heading_font_size_tablet }}px;
+    }
+    .category-carousel__subheading {
+      font-size: {{ section.settings.subheading_font_size_tablet }}px;
+    }
+    .category-carousel__nav {
+      display: none;
+    }
+  }
+
+  @media screen and (max-width: 749px) {
+    .category-carousel__heading {
+      font-size: {{ section.settings.heading_font_size_mobile }}px;
+    }
+    .category-carousel__subheading {
+      font-size: {{ section.settings.subheading_font_size_mobile }}px;
+    }
+  }
+</style>
+
+<div class="page-width category-carousel__section-{{ section.id }}">
+  <div class="category-carousel__header">
+    {% if section.settings.heading != blank %}
+      <h2 class="category-carousel__heading">{{ section.settings.heading }}</h2>
+    {% endif %}
+    {% if section.settings.subheading != blank %}
+      <p class="category-carousel__subheading">{{ section.settings.subheading }}</p>
+    {% endif %}
+  </div>
+
+  <div class="category-carousel__container">
+    <div class="swiper category-carousel-{{ section.id }}">
+      <div class="swiper-wrapper">
+        {% for block in section.blocks %}
+          <div class="swiper-slide" {{ block.shopify_attributes }}>
+            <a href="{{ block.settings.button_link | default: '#' }}" class="category-card__link">
+              <div class="category-card__image-wrapper">
+                {% if block.settings.image != blank %}
+                  <img 
+                    class="category-card__image"
+                    src="{{ block.settings.image | image_url: width: 600 }}"
+                    alt="{{ block.settings.image.alt | default: block.settings.card_title }}"
+                    loading="lazy"
+                    width="600"
+                    height="{{ 600 | divided_by: block.settings.image.aspect_ratio | round }}"
+                  >
+                {% else %}
+                  {{ 'image' | placeholder_svg: 'placeholder-svg' }}
+                {% endif %}
+              </div>
+              <div class="category-card__content">
+                <h3 class="category-card__title">{{ block.settings.card_title }}</h3>
+                <p class="category-card__description">{{ block.settings.card_description }}</p>
+                <span class="category-card__button">{{ block.settings.button_text }}</span>
+              </div>
+            </a>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="category-carousel__nav category-carousel__nav--prev swiper-button-prev-{{ section.id }}">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" /></svg>
+    </div>
+    <div class="category-carousel__nav category-carousel__nav--next swiper-button-next-{{ section.id }}">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" /></svg>
+    </div>
+  </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  // Función para inicializar el carrusel
+  const initCategoryCarousel = (container) => {
+    const carouselEl = container.querySelector('.category-carousel-{{ section.id }}');
+    if (!carouselEl) return;
+
+    // Si ya existe una instancia de Swiper en este elemento, la destruimos antes de crear una nueva
+    if (carouselEl.swiper) {
+      carouselEl.swiper.destroy(true, true);
+    }
+
+    // Creamos la nueva instancia de Swiper
+    const swiper = new Swiper(carouselEl, {
+      slidesPerView: 1.3,
+      spaceBetween: 15,
+      loop: false,
+      navigation: {
+        nextEl: container.querySelector('.swiper-button-next-{{ section.id }}'),
+        prevEl: container.querySelector('.swiper-button-prev-{{ section.id }}'),
+      },
+      breakpoints: {
+        768: {
+          slidesPerView: 2.5,
+          spaceBetween: 20
+        },
+        1024: {
+          slidesPerView: {{ section.settings.slides_per_view }},
+          spaceBetween: 20
+        }
+      }
+    });
+  }
+
+  // Inicializa el carrusel cuando la página carga por primera vez
+  const sectionContainer = document.querySelector('.category-carousel__section-{{ section.id }}');
+  initCategoryCarousel(sectionContainer);
+
+  // Vuelve a inicializar el carrusel cuando Shopify recarga la sección en el editor
+  document.addEventListener('shopify:section:load', function(event) {
+    if (event.target.classList.contains('category-carousel__section-{{ section.id }}')) {
+      initCategoryCarousel(event.target);
+    }
+  });
+
+  // También es buena idea reinicializar si se selecciona la sección
+  document.addEventListener('shopify:section:select', function(event) {
+     if (event.target.classList.contains('category-carousel__section-{{ section.id }}')) {
+      initCategoryCarousel(event.target);
+    }
+  });
+});
+</script>
