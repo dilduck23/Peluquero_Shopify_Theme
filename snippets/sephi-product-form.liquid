@@ -1,0 +1,356 @@
+{%- assign current_variant = product.selected_or_first_available_variant -%}
+{%- assign unique_id = 'now' | date: '%N' -%}
+{%- assign product_form_id = 'product-form-sephi-' | append: unique_id -%}
+
+<div class="sephi-form-container">
+  {% form 'product', product, id: product_form_id, class: 'sephi-form' %}
+    <input type="hidden" name="id" value="{{ current_variant.id }}" id="final-variant-id-{{ section.id }}">
+
+    {% unless product.has_only_default_variant %}
+      {%- for option in product.options_with_values -%}
+        {% assign sorted_values = option.values | sort %}
+        {% assign available_list = '' %}
+        {% assign soldout_list = '' %}
+
+        {% for value in sorted_values %}
+          {% assign is_available = false %}
+          {% for variant in product.variants %}
+            {% if variant.options contains value and variant.available %}
+              {% assign is_available = true %}
+              {% break %}
+            {% endif %}
+          {% endfor %}
+          {% if is_available %}
+            {% assign available_list = available_list | append: value | append: '|||' %}
+          {% else %}
+            {% assign soldout_list = soldout_list | append: value | append: '|||' %}
+          {% endif %}
+        {% endfor %}
+        {% assign av_array = available_list | split: '|||' %}
+        {% assign so_array = soldout_list | split: '|||' %}
+        {% assign final_values = av_array | concat: so_array %}
+        {% if final_values.size == 0 %}{% assign final_values = option.values | sort %}{% endif %}
+
+        <div class="sephi-option-wrapper js-option-wrapper" data-index="option{{ forloop.index }}">
+          <div class="option-header">
+            <span class="option-label">
+              {{- option.name }}: <strong class="selection-text">{{ option.selected_value }}</strong></span
+            >
+          </div>
+
+          {% if option.values.size > 4 %}
+            <div class="sephi-select-wrapper">
+              <select class="sephi-single-option-selector" name="option{{ option.position }}">
+                {% for value in final_values %}
+                  {% assign value_clean = value | strip %}
+                  {% if value_clean != blank %}
+                    {% assign is_sold_out = false %}
+                    {% if soldout_list contains value_clean %}{% assign is_sold_out = true %}{% endif %}
+                    <option
+                      value="{{ value_clean | escape }}"
+                      {% if option.selected_value == value_clean %}
+                        selected="selected"
+                      {% endif %}
+                      class="{% if is_sold_out %}sold-out-option{% endif %}"
+                    >
+                      {{ value_clean -}}
+                      {%- if is_sold_out %} - Agotado{% endif %}
+                    </option>
+                  {% endif %}
+                {% endfor %}
+              </select>
+              <svg
+                class="sephi-select-arrow"
+                width="12"
+                height="12"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </div>
+          {% else %}
+            <div class="option-values view-grid">
+              {% for value in final_values %}
+                {% assign value_clean = value | strip %}
+                {% if value_clean != blank %}
+                  {% assign is_sold_out = false %}
+                  {% if soldout_list contains value_clean %}{% assign is_sold_out = true %}{% endif %}
+                  {% assign swatch_image_url = '' %}
+                  {% for variant in product.variants %}
+                    {% if variant.options contains value_clean %}
+                      {% if variant.metafields.custom.imagen_variante_portada != blank %}
+                        {% assign swatch_image_url = variant.metafields.custom.imagen_variante_portada
+                          | image_url: width: 100
+                        %}
+                        {% break %}
+                      {% endif %}
+                    {% endif %}
+                  {% endfor %}
+                  <label class="swatch-item {% if option.selected_value == value_clean %}selected{% endif %} {% if is_sold_out %}is-sold-out{% endif %}">
+                    <input
+                      type="radio"
+                      form="{{ product_form_id }}"
+                      name="option{{ option.position }}"
+                      value="{{ value_clean | escape }}"
+                      {% if option.selected_value == value_clean %}
+                        checked
+                      {% endif %}
+                      class="visually-hidden"
+                    >
+                    <span
+                      class="swatch-visual"
+                      style="background-color: {{ value_clean | handle }}; background-image: url('{% if swatch_image_url != blank %}{{ swatch_image_url }}{% else %}{{ value_clean | handle | append: '.png' | file_url }}{% endif %}');"
+                    ></span>
+                    <span class="swatch-label">{{ value_clean }}</span>
+                  </label>
+                {% endif %}
+              {% endfor %}
+            </div>
+          {% endif %}
+        </div>
+      {%- endfor -%}
+    {% endunless %}
+
+    {% assign max_qty = 10 %}
+    {% if current_variant.inventory_management == 'shopify' and current_variant.inventory_policy == 'deny' %}
+      {% if current_variant.inventory_quantity < 10 and current_variant.inventory_quantity > 0 %}
+        {% assign max_qty = current_variant.inventory_quantity %}
+      {% endif %}
+    {% endif %}
+
+    <div class="sephi-atc-pill">
+      {% if current_variant.available %}
+        <div class="pill-qty-wrapper">
+          <select name="quantity" id="Quantity-{{ section.id }}" class="pill-qty-select">
+            {% for i in (1..max_qty) %}
+              <option value="{{ i }}">{{ i }}</option>
+            {% endfor %}
+          </select>
+          <svg class="pill-chevron" width="10" height="6" viewBox="0 0 10 6" fill="none">
+            <path d="M1 1L5 5L9 1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div class="pill-separator"></div>
+      {% endif %}
+
+      <button
+        {% if current_variant.available %}
+          type="submit"
+        {% else %}
+          type="button"
+          onclick="abrirModalNotificacion()"
+          style="background-color: #000; color: #fff; width: 100%; border: none; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 12px 20px; border-radius: 50px; cursor: pointer;"
+        {% endif %}
+        name="add"
+        class="pill-add-btn"
+      >
+        {% if current_variant.available %}
+          <span class="btn-title">Añadir al Carrito</span>
+          <span class="btn-subtitle">Envío Disponible</span>
+        {% else %}
+          <span style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 2px; display: block; line-height: 1;"
+            >Agotado</span
+          >
+          <span style="font-size: 15px; font-weight: 700; display: block; line-height: 1.2;"
+            >Notifícame Cuando haya Disponible</span
+          >
+        {% endif %}
+      </button>
+    </div>
+  {% endform %}
+</div>
+
+{% comment %} SCRIPT DE NOTIFICACIÓN ELIMINADO: La lógica ahora reside en sephi-main-product.liquid {% endcomment %}
+
+{% comment %}
+  SOLUCIÓN DEFINITIVA V5:
+  HIJACK + RECONSTRUCCIÓN MANUAL DEL POPUP
+  (Integra la lógica de CustomProductSection dentro de este botón para asegurar compatibilidad)
+{% endcomment %}
+<script>
+  (function () {
+    var formId = '{{ product_form_id }}';
+    var form = document.getElementById(formId);
+
+    // Formateador de dinero simple
+    function formatMoney(cents) {
+      return new Intl.NumberFormat(document.documentElement.lang, {
+        style: 'currency',
+        currency: '{{ cart.currency.iso_code }}',
+      }).format(cents / 100);
+    }
+
+    // Función principal para reconstruir y abrir el carrito (extraída de tu código original)
+    function refreshAndOpenCart() {
+      fetch('{{ routes.cart_url }}.js')
+        .then((response) => response.json())
+        .then((cart) => {
+          const popups = [
+            {
+              name: 'mobile',
+              el: document.getElementById('mobile-cart-popup'),
+              countEl: document.getElementById('mobile-cart-count'),
+              itemsEl: document.getElementById('mobile-cart-items'),
+              subtotalEl: document.getElementById('mobile-cart-subtotal'),
+            },
+            {
+              name: 'desktop',
+              el: document.getElementById('desktop-cart-drawer'),
+              countEl: document.getElementById('desktop-cart-count'),
+              itemsEl: document.getElementById('desktop-cart-items'),
+              subtotalEl: document.getElementById('desktop-cart-subtotal'),
+            },
+          ];
+
+          let itemsHTML = '';
+          if (cart.items.length) {
+            cart.items.forEach((item) => {
+              itemsHTML += `
+                <div class="cart-popup__item" data-key="${item.key}">
+                  <img src="${item.image.replace(/(\.jpg|\.png|\.jpeg|\.gif)/, '_100x100$1')}" alt="${
+                item.title
+              }" class="cart-popup__item-image">
+                  <div class="cart-popup__item-info">
+                    <div class="cart-popup__item-details">
+                      <p class="cart-popup__item-title">${item.product_title}</p>
+                      ${item.variant_title ? `<p class="cart-popup__item-variant">${item.variant_title}</p>` : ''}
+                      <div class="cart-popup__quantity-controls">
+                        <button type="button" class="cart-popup__qty-btn cart-popup__qty-btn--minus" data-key="${
+                          item.key
+                        }" data-qty="${item.quantity - 1}" ${item.quantity <= 1 ? 'disabled' : ''}>-</button>
+                        <span class="cart-popup__qty-display">${item.quantity}</span>
+                        <button type="button" class="cart-popup__qty-btn cart-popup__qty-btn--plus" data-key="${
+                          item.key
+                        }" data-qty="${item.quantity + 1}">+</button>
+                      </div>
+                    </div>
+                    <div class="cart-popup__item-price-actions">
+                      <p class="cart-popup__item-price">${formatMoney(item.final_line_price)}</p>
+                      <button type="button" class="cart-popup__remove-btn" data-key="${
+                        item.key
+                      }" title="Eliminar producto">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="currentColor" width="14" height="14"><path d="M2 3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1H2V3zm1 2h8v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5zM6 7v5h1V7H6zm3 0v5h1V7H9z"/><path d="M5.5 1a.5.5 0 0 0 0 1h5a.5.5 0 0 0 0-1h-5z"/></svg>
+                      </button>
+                    </div>
+                  </div>
+                </div>`;
+            });
+          } else {
+            itemsHTML = '<p>Tu carrito está vacío.</p>';
+          }
+
+          // Inyectamos el HTML en los contenedores
+          popups.forEach((p) => {
+            if (!p.el) return;
+            if (p.countEl) p.countEl.textContent = cart.item_count;
+            if (p.subtotalEl) p.subtotalEl.innerHTML = formatMoney(cart.total_price);
+            if (p.itemsEl) p.itemsEl.innerHTML = itemsHTML;
+          });
+
+          // ABRIR EL POPUP CORRECTO
+          const isDesktop = window.matchMedia('(min-width: 750px)').matches;
+          const popupToShow = isDesktop
+            ? popups.find((p) => p.name === 'desktop')
+            : popups.find((p) => p.name === 'mobile');
+          if (popupToShow && popupToShow.el) {
+            popupToShow.el.classList.add('is-open');
+
+            // Importante: Reactivar los listeners de los botones +/- dentro del carrito
+            // ya que acabamos de reemplazar el HTML y perdieron sus eventos.
+            attachCartListeners();
+          }
+        });
+    }
+
+    // Vuelve a dar vida a los botones dentro del carrito
+    function attachCartListeners() {
+      document.querySelectorAll('.cart-popup__qty-btn, .cart-popup__remove-btn').forEach((button) => {
+        // Evitamos duplicar eventos
+        if (button.dataset.listenerAttached) return;
+        button.dataset.listenerAttached = 'true';
+
+        button.addEventListener('click', (e) => {
+          const currentButton = e.currentTarget;
+          const key = currentButton.dataset.key;
+          let quantity = currentButton.classList.contains('cart-popup__remove-btn')
+            ? 0
+            : parseInt(currentButton.dataset.qty);
+
+          // Actualizar cantidad
+          document
+            .querySelectorAll(`.cart-popup__item[data-key="${key}"]`)
+            .forEach((el) => el.classList.add('is-loading'));
+          fetch('{{ routes.cart_change_url }}.js', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: key, quantity: quantity }),
+          })
+            .then(() => refreshAndOpenCart()) // Recursividad: volver a pintar y abrir
+            .catch((e) => console.error(e));
+        });
+      });
+    }
+
+    if (form) {
+      // 1. CLONAR BOTÓN (NUCLEAR BUG FIX)
+      var oldBtn = form.querySelector('.pill-add-btn');
+      if (!oldBtn) return;
+
+      var newBtn = oldBtn.cloneNode(true);
+      oldBtn.parentNode.replaceChild(newBtn, oldBtn);
+
+      // 2. NUEVO EVENTO
+      newBtn.addEventListener('click', function (e) {
+        e.preventDefault();
+
+        if (newBtn.getAttribute('onclick') && newBtn.getAttribute('onclick').includes('abrirModalNotificacion')) {
+          abrirModalNotificacion();
+          return;
+        }
+
+        if (newBtn.getAttribute('data-submitting') === 'true') return;
+
+        newBtn.setAttribute('data-submitting', 'true');
+        var originalHTML = newBtn.innerHTML;
+        newBtn.innerHTML = "<span class='btn-title'>Agregando...</span>";
+
+        var formData = new FormData(form);
+
+        // 3. ENVIAR A SHOPIFY (AJAX)
+        fetch(window.Shopify.routes.root + 'cart/add.js', {
+          method: 'POST',
+          body: formData,
+        })
+          .then((response) => response.json())
+          .then((data) => {
+            // --- ÉXITO ---
+            newBtn.innerHTML = "<span class='btn-title'>¡Agregado!</span>";
+
+            // 4. ACTUALIZAR Y ABRIR TUS POPUPS ESPECÍFICOS
+            refreshAndOpenCart();
+
+            setTimeout(function () {
+              newBtn.innerHTML = originalHTML;
+              newBtn.setAttribute('data-submitting', 'false');
+            }, 2000);
+          })
+          .catch((error) => {
+            console.error('Error:', error);
+            newBtn.innerHTML = originalHTML;
+            newBtn.setAttribute('data-submitting', 'false');
+            alert('Error al agregar al carrito');
+          });
+      });
+    }
+  })();
+</script>
+
+{% comment %} AGREGADO: ID único al script JSON {% endcomment %}
+<script type="application/json" id="ProductJson-{{ section.id }}">
+  {{ product.variants | json }}
+</script>

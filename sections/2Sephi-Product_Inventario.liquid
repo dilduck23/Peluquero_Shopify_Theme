@@ -1,0 +1,289 @@
+{% comment %}
+  Sección: Inventario por Sucursales (Accordion)
+  - Lee el inventario desde el metafield custom.inventario_sucursales (JSON)
+  - Formato: {"Sucursal 1": 5, "Sucursal 2": 0, ...}
+  - Muestra cada sucursal con su cantidad
+{% endcomment %}
+
+{%- assign inventario_json = product.metafields.custom.inventario_sucursales.value -%}
+
+<section class="inv-sucursales section-{{ section.id }}">
+  <div class="inv-sucursales__wrap page-width">
+    <details
+      class="inv-accordion"
+      {% if section.settings.open_by_default %}
+        open
+      {% endif %}
+    >
+      <summary class="inv-accordion__summary">
+        <span class="inv-accordion__title">{{ section.settings.title | default: 'Ver Sucursales Disponibles' }}</span>
+        <span class="inv-accordion__chev" aria-hidden="true">
+          <svg
+            class="inv-accordion__chev-svg"
+            viewBox="0 0 24 24"
+            width="16"
+            height="16"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <polyline points="6 9 12 15 18 9"></polyline>
+          </svg>
+        </span>
+      </summary>
+
+      <div class="inv-accordion__content">
+        <ul class="inv-list">
+          {%- if inventario_json != blank -%}
+            {%- for item in inventario_json -%}
+              {%- assign sucursal_name = item[0] -%}
+              {%- assign cantidad = item[1] | plus: 0 -%}
+              <li class="inv-list__item">
+                <span class="inv-list__sucursal">
+                  <svg
+                    class="inv-list__store-icon"
+                    viewBox="0 0 24 24"
+                    width="18"
+                    height="18"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                  >
+                    <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+                    <polyline points="9 22 9 12 15 12 15 22"></polyline>
+                  </svg>
+                  {{ sucursal_name }}
+                </span>
+                <span class="inv-list__qty {% if cantidad <= 0 %}inv-list__qty--agotado{% endif %}">
+                  {%- if cantidad <= 0 -%}
+                    Agotado
+                  {%- else -%}
+                    {{ cantidad }}
+                  {%- endif -%}
+                </span>
+              </li>
+            {%- endfor -%}
+          {%- else -%}
+            <li class="inv-list__item inv-list__item--empty">
+              <span class="inv-list__empty-msg">
+                {{- section.settings.empty_message | default: 'Consulta disponibilidad en tienda' -}}
+              </span>
+            </li>
+          {%- endif -%}
+        </ul>
+
+        {%- if section.settings.show_note -%}
+          <p class="inv-note">
+            {{
+              section.settings.note_text
+              | default: 'Stock sujeto a cambios. Confirma disponibilidad antes de tu visita.'
+            }}
+          </p>
+        {%- endif -%}
+      </div>
+    </details>
+  </div>
+</section>
+
+<style>
+  .section-{{ section.id }} {
+    --inv-edge: 16px;
+    --inv-border: #E5E7EB;
+    --inv-bg: #fff;
+    padding-top: {{ section.settings.padding_top }}px;
+    padding-bottom: {{ section.settings.padding_bottom }}px;
+  }
+
+  .inv-sucursales__wrap {
+    padding-left: var(--inv-edge);
+    padding-right: var(--inv-edge);
+  }
+
+  .inv-accordion {
+    border: none;
+    border-top: 1px solid var(--inv-border);
+    border-bottom: 1px solid var(--inv-border);
+    border-radius: 0;
+    background: var(--inv-bg);
+  }
+
+  .inv-accordion__summary {
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 16px 0;
+    cursor: pointer;
+  }
+  .inv-accordion__summary::-webkit-details-marker { display: none; }
+
+  .inv-accordion__title {
+    flex: 1;
+    font-family: 'Poppins', sans-serif;
+    font-size: 16px;
+    font-weight: 600;
+    color: #121212;
+    letter-spacing: -0.01em;
+  }
+
+  .inv-accordion__chev-svg {
+    transition: transform 0.25s ease;
+    color: #121212;
+  }
+  details[open] .inv-accordion__chev-svg {
+    transform: rotate(180deg);
+  }
+
+  .inv-accordion__content {
+    padding: 0 0 16px;
+  }
+
+  .inv-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .inv-list__item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 0;
+    border-bottom: 1px solid #F3F4F6;
+  }
+  .inv-list__item:last-child {
+    border-bottom: none;
+  }
+
+  .inv-list__sucursal {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 14px;
+    font-weight: 500;
+    color: #374151;
+  }
+
+  .inv-list__store-icon {
+    color: #9CA3AF;
+  }
+
+  .inv-list__qty {
+    font-size: 14px;
+    font-weight: 600;
+    min-width: 60px;
+    text-align: center;
+    color: #000000;
+  }
+
+  .inv-list__qty--agotado {
+    color: #303030;
+  }
+
+  .inv-list__item--empty {
+    justify-content: center;
+    padding: 20px 0;
+  }
+
+  .inv-list__empty-msg {
+    color: #6B7280;
+    font-size: 14px;
+    font-style: italic;
+  }
+
+  .inv-note {
+    margin: 12px 0 0;
+    padding: 10px 12px;
+    background: #F9FAFB;
+    border-radius: 6px;
+    font-size: 12px;
+    color: #6B7280;
+  }
+
+  /* Mobile styles */
+  @media (max-width: 749px) {
+    .inv-list__item {
+      gap: 12px;
+    }
+
+    .inv-list__sucursal {
+      flex: 1;
+      font-size: 13px;
+    }
+
+    .inv-list__qty {
+      min-width: 70px;
+      font-size: 13px;
+      padding: 6px 0;
+    }
+  }
+</style>
+
+{% schema %}
+{
+  "name": "Inventario Sucursales",
+  "settings": [
+    {
+      "type": "text",
+      "id": "title",
+      "label": "Título del acordeón",
+      "default": "Ver Sucursales Disponibles"
+    },
+    {
+      "type": "checkbox",
+      "id": "open_by_default",
+      "label": "Abrir por defecto",
+      "default": false
+    },
+    {
+      "type": "checkbox",
+      "id": "show_note",
+      "label": "Mostrar nota al pie",
+      "default": true
+    },
+    {
+      "type": "text",
+      "id": "note_text",
+      "label": "Texto de la nota",
+      "default": "Stock sujeto a cambios. Confirma disponibilidad antes de tu visita."
+    },
+    {
+      "type": "text",
+      "id": "empty_message",
+      "label": "Mensaje si no hay datos",
+      "default": "Consulta disponibilidad en tienda"
+    },
+    {
+      "type": "header",
+      "content": "Espaciado"
+    },
+    {
+      "type": "range",
+      "id": "padding_top",
+      "label": "Espaciado superior",
+      "min": 0,
+      "max": 60,
+      "step": 4,
+      "unit": "px",
+      "default": 20
+    },
+    {
+      "type": "range",
+      "id": "padding_bottom",
+      "label": "Espaciado inferior",
+      "min": 0,
+      "max": 60,
+      "step": 4,
+      "unit": "px",
+      "default": 20
+    }
+  ],
+  "presets": [
+    {
+      "name": "Inventario Sucursales"
+    }
+  ]
+}
+{% endschema %}

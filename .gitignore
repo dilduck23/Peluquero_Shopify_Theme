@@ -1,0 +1,8 @@
+node_modules/
+.shopify/
+.env
+.DS_Store
+*.log
+tmp/
+config/settings_data.json
+assets/*.css.liquid

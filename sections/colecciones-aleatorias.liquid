@@ -1,0 +1,319 @@
+{% comment %}
+Carrusel de Colecciones Aleatorias — v2.2
+- Carrusel horizontal con scroll por “página”
+- Aleatorio de tarjetas (JS) + límite
+- Aleatorio dentro de cada tarjeta (JS): se barajan los productos y se muestran 4
+- Grid 2×2, fondo blanco, imágenes contenidas
+- Excluir handles (coma). Default "-" para evitar error en schema
+- Flechas con auto-ocultado; opción de ocultar en móvil
+- Colecciones como BLOQUES
+{% endcomment %}
+
+{%- liquid
+  assign limit_cards = section.settings.limit | default: 12
+  assign exclude_raw = section.settings.exclude_handles | strip
+  if exclude_raw == '-' or exclude_raw == ''
+    assign exclude_list = '' | split: ','
+  else
+    assign exclude_list = exclude_raw | downcase | replace: ' ', '' | split: ','
+  endif
+-%}
+
+<section class="ccar section-{{ section.id }}"
+  style="
+    --gap: {{ section.settings.gap | default: 16 }}px;
+    --edge: {{ section.settings.edge | default: 16 }}px;
+    --vpad: {{ section.settings.vpad | default: 24 }}px;
+    --cards-m: {{ section.settings.cards_per_view_mobile | default: 2 }};
+    --cards-d: {{ section.settings.cards_per_view_desktop | default: 6 }};
+  "
+>
+  <div class="ccar__header">
+    {% if section.settings.heading != blank %}
+      <h2 class="ccar__h2">{{ section.settings.heading }}</h2>
+    {% endif %}
+    {% if section.settings.subheading != blank %}
+      <div class="ccar__sub rte">{{ section.settings.subheading }}</div>
+    {% endif %}
+  </div>
+
+  <div class="ccar__viewport">
+    <button class="ccar__nav ccar__nav--prev" aria-label="Anterior">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+    </button>
+
+    <div class="ccar__track" role="list" tabindex="0"
+         data-shuffle="{{ section.settings.shuffle | default: true }}"
+         data-shuffle-inside="{{ section.settings.shuffle_inside | default: true }}">
+      {%- if section.blocks.size == 0 -%}
+        {% if request.design_mode %}
+          <div class="ccar__hint">Añade <strong>bloques de colección</strong> a esta sección. Puedes activar “aleatorizar” y establecer un límite.</div>
+        {% endif %}
+      {%- else -%}
+        {%- for block in section.blocks -%}
+          {%- assign col = block.settings.collection -%}
+          {%- if col == blank -%}{% continue %}{%- endif -%}
+          {%- assign h = col.handle | downcase -%}
+          {%- if exclude_list contains h -%}{% continue %}{%- endif -%}
+
+          <article class="ccar__card" role="listitem" data-card>
+            <a class="ccar__link" href="{{ col.url }}" aria-label="{{ col.title | escape }}">
+              <div class="ccar__media">
+                {%- comment -%}
+                  Renderizamos “varios” productos con imagen (hasta 12)
+                  y luego JS baraja y deja sólo 4 al azar.
+                {%- endcomment -%}
+                {%- assign c = 0 -%}
+                {%- for p in col.products -%}
+                  {%- if p.featured_image != blank -%}
+                    <div class="ccar__slot">
+                      {{ p.featured_image
+                        | image_url: width: 600
+                        | image_tag: loading: 'lazy', class: 'ccar__img', alt: p.title }}
+                    </div>
+                    {%- assign c = c | plus: 1 -%}
+                    {%- if c >= 12 -%}{% break %}{%- endif -%}
+                  {%- endif -%}
+                {%- endfor -%}
+              </div>
+
+              <div class="ccar__body">
+                <div class="ccar__title">{{ col.title }}</div>
+              </div>
+            </a>
+          </article>
+        {%- endfor -%}
+      {%- endif -%}
+    </div>
+
+    <button class="ccar__nav ccar__nav--next" aria-label="Siguiente">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
+    </button>
+  </div>
+</section>
+
+<style>
+.section-{{ section.id }}{
+  margin:48px auto; max-width:1280px; padding:0 var(--edge);
+  font-family:'Poppins', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans';
+}
+.ccar__header{display:flex;flex-direction:column;gap:8px;padding:var(--vpad) 0 var(--vpad)}
+.ccar__h2{margin:0;font-size:22px;font-weight:800}
+.ccar__sub{font-size:14px;color:#4b5563}
+
+.ccar__viewport{position:relative}
+.ccar__nav{
+  position:absolute;top:50%;transform:translateY(-50%);
+  width:40px;height:40px;border-radius:999px;border:1px solid #e5e7eb;background:#fff;
+  display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.06);
+  cursor:pointer;z-index:10;transition:opacity .25s ease
+}
+.ccar__nav--prev{left:-22px}
+.ccar__nav--next{right:-22px}
+
+.ccar__track{
+  display:grid;grid-auto-flow:column;gap:var(--gap);overflow-x:auto;
+  padding:0 8px var(--vpad);scroll-snap-type:x mandatory;scrollbar-width:none
+}
+.ccar__track::-webkit-scrollbar{display:none}
+
+@media(min-width:1024px){
+  .ccar__track{grid-auto-columns:calc((100% - (var(--gap) * (var(--cards-d) - 1))) / var(--cards-d));}
+}
+@media(max-width:1023px){
+  .ccar__track{grid-auto-columns:calc((100% - (var(--gap) * (var(--cards-m) - 1))) / var(--cards-m));}
+}
+
+/* Tarjeta */
+.ccar__card{
+  background:#fff;border-radius:10px;overflow:hidden;scroll-snap-align:start;
+  box-shadow:0 3px 8px rgba(0,0,0,.07);transition:transform .25s ease, box-shadow .25s ease;
+  display:flex;flex-direction:column
+}
+.ccar__card:hover{transform:translateY(-2px);box-shadow:0 8px 18px rgba(0,0,0,.12)}
+.ccar__link,*{text-decoration:none;color:inherit}
+
+/* Grid 2×2 con slots cuadrados y fondo BLANCO */
+.ccar__media{
+  display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;
+  gap:10px;padding:14px 14px 8px 14px;min-height:180px;
+}
+.ccar__slot{
+  background:#fff;               /* blanco puro */
+  border:1px solid #f0f0f0;
+  border-radius:10px;
+  display:flex;align-items:center;justify-content:center;
+  aspect-ratio:1/1;
+}
+.ccar__img{
+  max-width:90%;max-height:90%;
+  width:100%;height:100%;object-fit:contain;
+}
+.ccar__empty{width:100%;height:100%}
+
+.ccar__body{padding:8px 14px 16px 14px}
+.ccar__title{font-size:16px;font-weight:400;color:#111;line-height:1.35}
+
+{% if section.settings.hide_arrows_mobile %}
+@media(max-width:768px){ .section-{{ section.id }} .ccar__nav{display:none;} }
+{% endif %}
+.section-{{ section.id }} .ccar__nav.is-hidden{opacity:0;pointer-events:none}
+
+.ccar__hint{margin:0 0 var(--vpad) 0;background:#fff3cd;border:1px solid #ffeeba;border-radius:8px;color:#7a5a00;padding:12px 16px}
+
+/* === Compacto para esta sección === */
+.section-{{ section.id }}{
+  margin: 20px auto;              /* antes 48px */
+}
+
+.section-{{ section.id }} .ccar__header{
+  padding: 8px 0 8px;             /* antes var(--vpad) 0 var(--vpad) */
+}
+
+.section-{{ section.id }} .ccar__track{
+  padding: 0 8px 8px;             /* antes 0 8px var(--vpad) */
+}
+
+.section-{{ section.id }} .ccar__media{
+  padding: 8px;                   /* antes 14px 14px 8px */
+  gap: 8px;                       /* antes var(--gap) o 10px */
+  min-height: 160px;              /* opcional: baja altura mínima */
+}
+
+.section-{{ section.id }} .ccar__body{
+  padding: 6px 10px 10px;         /* antes 8px 14px 16px */
+}
+
+
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const $sec = document.querySelector('.section-{{ section.id }}'); if(!$sec) return;
+  const $track = $sec.querySelector('.ccar__track');
+  const $prev  = $sec.querySelector('.ccar__nav--prev');
+  const $next  = $sec.querySelector('.ccar__nav--next');
+  if(!$track) return;
+
+  const shuffleCards   = $track.dataset.shuffle === 'true';
+  const shuffleInside  = $track.dataset.shuffleInside === 'true';
+  const limit          = {{ limit_cards }};
+
+  const cards = Array.from($track.querySelectorAll('[data-card]'));
+
+  // --- Aleatorio dentro de cada tarjeta (productos) ---
+  const rngShuffle = (arr) => {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  };
+
+  cards.forEach(card => {
+    const media = card.querySelector('.ccar__media');
+    let slots = Array.from(media.querySelectorAll('.ccar__slot'));
+
+    if (shuffleInside && slots.length > 1) {
+      // reordenar nodos en el DOM
+      rngShuffle(slots).forEach(n => media.appendChild(n));
+      slots = Array.from(media.querySelectorAll('.ccar__slot'));
+    }
+
+    // deja solo 4 y rellena si falta
+    if (slots.length > 4) {
+      slots.slice(4).forEach(el => el.remove());
+    } else if (slots.length < 4) {
+      const toAdd = 4 - slots.length;
+      for (let i = 0; i < toAdd; i++) {
+        const d = document.createElement('div');
+        d.className = 'ccar__slot';
+        d.innerHTML = '<div class="ccar__empty"></div>';
+        media.appendChild(d);
+      }
+    }
+  });
+
+  // --- Aleatorio de tarjetas + límite ---
+  if (shuffleCards && cards.length > 1) {
+    rngShuffle(cards).forEach(n => $track.appendChild(n));
+  }
+  if (limit > 0 && cards.length > limit) {
+    Array.from($track.querySelectorAll('[data-card]'))
+      .slice(limit).forEach(el => el.remove());
+  }
+
+  // --- Scroll por página ---
+  const mqDesktop = window.matchMedia('(min-width:1024px)');
+  const perViewM  = {{ section.settings.cards_per_view_mobile | default: 2 }};
+  const perViewD  = {{ section.settings.cards_per_view_desktop | default: 6 }};
+  const perView   = () => (mqDesktop.matches ? perViewD : perViewM);
+
+  const pageScroll = (dir=1) => {
+    const card = $track.querySelector('.ccar__card'); if(!card) return;
+    const gap  = parseFloat(getComputedStyle($track).gap || '0');
+    const w    = card.getBoundingClientRect().width;
+    $track.scrollBy({ left: (w + gap) * perView() * dir, behavior: 'smooth' });
+  };
+
+  const hide = el => el && el.classList.add('is-hidden');
+  const show = el => el && el.classList.remove('is-hidden');
+  const EPS = 2;
+  const updateArrows = () => {
+    if ($track.scrollWidth <= $track.clientWidth + EPS) { hide($prev); hide($next); return; }
+    const left = $track.scrollLeft;
+    const max  = $track.scrollWidth - $track.clientWidth;
+    if (left <= EPS) hide($prev); else show($prev);
+    if (left >= max - EPS) hide($next); else show($next);
+  };
+
+  $prev?.addEventListener('click', () => { pageScroll(-1); setTimeout(updateArrows, 350); });
+  $next?.addEventListener('click', () => { pageScroll(1);  setTimeout(updateArrows, 350); });
+  $track.addEventListener('scroll', updateArrows);
+  window.addEventListener('resize', () => requestAnimationFrame(updateArrows));
+
+  const imgs = $track.querySelectorAll('img');
+  let pending = imgs.length;
+  const ready = () => requestAnimationFrame(updateArrows);
+  if (pending === 0) ready();
+  else {
+    imgs.forEach(img => {
+      if (img.complete) { if (--pending === 0) ready(); }
+      else img.addEventListener('load', () => { if (--pending === 0) ready(); }, { once:true });
+    });
+    setTimeout(ready, 900);
+  }
+});
+</script>
+
+{% schema %}
+{
+  "name": "Colecciones Aleatorias",
+  "settings": [
+    { "type": "text", "id": "heading", "label": "Título", "default": "Encuentra de todo aquí" },
+    { "type": "richtext", "id": "subheading", "label": "Subtítulo", "default": "<p>Todo para ti y tu peluquería</p>" },
+
+    { "type": "range", "id": "limit", "label": "Máximo de tarjetas a mostrar", "min": 1, "max": 24, "step": 1, "default": 12 },
+
+    { "type": "checkbox", "id": "shuffle", "label": "Aleatorio de tarjetas", "default": true },
+    { "type": "checkbox", "id": "shuffle_inside", "label": "Aleatorio dentro de cada tarjeta", "default": true },
+
+    { "type": "text", "id": "exclude_handles", "label": "Excluir colecciones (handles separados por coma)", "default": "-" },
+
+    { "type": "header", "content": "Tarjetas por vista" },
+    { "type": "range", "id": "cards_per_view_mobile",  "label": "Mobile",  "min": 1, "max": 4, "step": 1, "default": 2 },
+    { "type": "range", "id": "cards_per_view_desktop", "label": "Desktop", "min": 3, "max": 8, "step": 1, "default": 6 },
+
+    { "type": "checkbox", "id": "hide_arrows_mobile", "label": "Ocultar flechas en móvil", "default": true },
+
+    { "type": "header", "content": "Espaciados" },
+    { "type": "range", "id": "gap",  "label": "Espacio entre tarjetas (px)", "min": 8, "max": 32, "step": 1, "default": 16 },
+    { "type": "range", "id": "edge", "label": "Padding lateral (px)", "min": 0, "max": 40, "step": 1, "default": 16 },
+    { "type": "range", "id": "vpad", "label": "Padding inferior (px)", "min": 0, "max": 80, "step": 1, "default": 24 }
+  ],
+  "blocks": [
+    { "type": "collection", "name": "Colección", "settings": [ { "type": "collection", "id": "collection", "label": "Selecciona una colección" } ] }
+  ],
+  "presets": [{ "name": "Colecciones Aleatorias" }]
+}
+{% endschema %}

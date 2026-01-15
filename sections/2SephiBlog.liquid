@@ -1,0 +1,267 @@
+{% comment %}
+  2SephiBlog: Sección de Blog Estilo Sephora
+  - Muestra automáticamente los últimos artículos.
+  - Permite filtrar por etiqueta.
+  - Orden cronológico inverso (nuevos primero).
+  - Diseño: Imagen + Banda de color con título/extracto.
+{% endcomment %}
+
+{%- liquid
+  assign blog_handle = section.settings.blog_handle
+  assign selected_tag = section.settings.filter_tag | strip
+  assign limit = 3
+  assign blog = blogs[blog_handle]
+  
+  # Lógica de enlace "Ver más"
+  if selected_tag != blank
+    assign view_all_link = blog.url | append: '/tagged/' | append: selected_tag | handleize
+  else
+    assign view_all_link = blog.url
+  endif
+-%}
+
+<section class="rg3 section-{{ section.id }}"
+  style="
+    --gap:  {{ section.settings.gap  | default: 16 }}px;
+    --edge: {{ section.settings.edge | default: 16 }}px;
+    --vpad: {{ section.settings.vpad | default: 24 }}px;
+  "
+>
+  <div class="rg3__header">
+    <div class="rg3__header-left">
+      {% if section.settings.heading != blank %}
+        <h2 class="rg3__h2">{{ section.settings.heading }}</h2>
+      {% endif %}
+      {% if section.settings.subheading != blank %}
+        <div class="rg3__sub rte">{{ section.settings.subheading }}</div>
+      {% endif %}
+    </div>
+    
+    {% if blog != blank %}
+      <a href="{{ view_all_link }}" class="rg3__view-all">
+        Ver más Blogs ▸
+      </a>
+    {% endif %}
+  </div>
+
+  <div class="rg3__grid" role="list">
+    {% if blog != blank and blog.articles_count > 0 %}
+      
+      {% assign count = 0 %}
+      
+      {% for article in blog.articles %}
+        {% comment %} FILTRO POR TAG {% endcomment %}
+        {% if selected_tag != blank %}
+          {% unless article.tags contains selected_tag %}{% continue %}{% endunless %}
+        {% endif %}
+        
+        {% if count >= limit %}{% break %}{% endif %}
+        
+        <article class="rg3__card" role="listitem">
+          <a class="rg3__link" href="{{ article.url }}" aria-label="{{ article.title }}">
+            
+            <div class="rg3__media">
+              {% if article.image %}
+                {{ article.image
+                  | image_url: width: 800
+                  | image_tag:
+                      loading: 'lazy',
+                      widths: '400,600,800',
+                      sizes: '(max-width: 749px) 100vw, 33vw',
+                      class: 'rg3__img',
+                      alt: article.title
+                }}
+              {% else %}
+                <div class="rg3__placeholder"></div>
+              {% endif %}
+            </div>
+
+            <div class="rg3__content"
+                 style="
+                   --band-bg: {{ section.settings.card_bg | default: '#f4f4f4' }};
+                   --title:   {{ section.settings.text_color | default: '#111111' }};
+                   --text:    {{ section.settings.text_color | default: '#333333' }};
+                 ">
+              
+              <h3 class="rg3__title two-lines">{{ article.title }}</h3>
+              
+              <p class="rg3__text two-lines">
+                {% if article.excerpt.size > 0 %}
+                  {{ article.excerpt | strip_html }}
+                {% else %}
+                  {{ article.content | strip_html | truncatewords: 15 }}
+                {% endif %}
+              </p>
+              
+              <span class="rg3__cta one-line">Leer más ▸</span>
+            </div>
+          </a>
+        </article>
+        
+        {% assign count = count | plus: 1 %}
+      {% endfor %}
+
+      {% if count == 0 %}
+        <p class="rg3__empty">No hay artículos con la etiqueta "{{ selected_tag }}".</p>
+      {% endif %}
+
+    {% else %}
+      {% for i in (1..3) %}
+        <article class="rg3__card">
+          <div class="rg3__media"><div class="rg3__placeholder"></div></div>
+          <div class="rg3__content" style="--band-bg:#f4f4f4;">
+            <h3 class="rg3__title">Título del Artículo de Ejemplo</h3>
+            <p class="rg3__text">Este es un texto de ejemplo para visualizar el diseño.</p>
+            <span class="rg3__cta">Leer más ▸</span>
+          </div>
+        </article>
+      {% endfor %}
+    {% endif %}
+  </div>
+</section>
+
+<style>
+.section-{{ section.id }}{
+  --ff:'Poppins', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans';
+  max-width:1280px;
+  margin:0 auto;
+  padding:var(--vpad) var(--edge);
+  font-family:var(--ff);
+}
+
+/* Header Flex: Título izq, Link der */
+.section-{{ section.id }} .rg3__header{
+  display:flex; justify-content:space-between; align-items:flex-end;
+  margin-bottom: 24px; gap: 16px;
+}
+.section-{{ section.id }} .rg3__h2{margin:0;font-weight:800;font-size:24px;line-height:1.2;}
+.section-{{ section.id }} .rg3__sub{font-size:14px;color:#666;margin-top:4px;}
+.section-{{ section.id }} .rg3__view-all{
+  font-size:14px; font-weight:700; color:#111; text-decoration:none; 
+  border-bottom:1px solid transparent; white-space:nowrap;
+  margin-bottom: 4px; /* alinear con linea base del titulo */
+}
+.section-{{ section.id }} .rg3__view-all:hover{border-bottom-color:currentColor;}
+
+/* Grid 3-columnas */
+.section-{{ section.id }} .rg3__grid{
+  display:grid; gap:var(--gap);
+  grid-template-columns:1fr;
+}
+@media (min-width:750px){ .section-{{ section.id }} .rg3__grid{ grid-template-columns:repeat(2,1fr); } }
+@media (min-width:1024px){ .section-{{ section.id }} .rg3__grid{ grid-template-columns:repeat(3,1fr); } }
+
+/* Card */
+.section-{{ section.id }} .rg3__card{
+  background:#fff; border-radius:6px; overflow:hidden;
+  box-shadow:0 2px 10px rgba(0,0,0,.06); display:flex; flex-direction:column;
+  transition: transform 0.2s ease;
+}
+.section-{{ section.id }} .rg3__card:hover{ transform: translateY(-3px); }
+.section-{{ section.id }} .rg3__link{display:flex; flex-direction:column; min-height:100%; text-decoration:none; color:inherit;}
+
+/* Imagen 16:9 aprox */
+.section-{{ section.id }} .rg3__media{
+  position:relative; width:100%; padding-top:60%; 
+  background:#f5f5f5;
+}
+.section-{{ section.id }} .rg3__img{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block;}
+.section-{{ section.id }} .rg3__placeholder{position:absolute; inset:0; background:repeating-linear-gradient(45deg,#eee,#eee 10px,#f6f6f6 10px,#f6f6f6 20px);}
+
+/* Banda Contenido */
+.section-{{ section.id }} .rg3__content{
+  background:var(--band-bg); color:var(--text);
+  padding:20px; display:flex; flex-direction:column; gap:8px;
+  flex-grow: 1; /* Para que todas midan lo mismo */
+}
+
+/* Tipografías */
+.section-{{ section.id }} .one-line{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.section-{{ section.id }} .two-lines{ 
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; 
+}
+
+.section-{{ section.id }} .rg3__title{
+  margin:0; font-weight:800; font-size:18px; line-height:1.3; color:var(--title);
+}
+.section-{{ section.id }} .rg3__text{
+  margin:0; font-size:14px; line-height:1.5; opacity:.9;
+}
+.section-{{ section.id }} .rg3__cta{
+  margin-top:auto; padding-top:12px; display:inline-block; 
+  font-weight:800; font-size:13px; text-transform:uppercase; letter-spacing:0.5px;
+}
+
+.rg3__empty{ width:100%; text-align:center; padding:40px; color:#666; grid-column: 1 / -1; }
+
+@media (max-width:749px){
+  .section-{{ section.id }} .rg3__header{ flex-direction: column; align-items: flex-start; gap: 8px; }
+  .section-{{ section.id }} .rg3__view-all{ align-self: flex-end; font-size: 13px; }
+}
+</style>
+
+{% schema %}
+{
+  "name": "2SephiBlog (Blog Feed)",
+  "settings": [
+    {
+      "type": "header",
+      "content": "Fuente de Datos"
+    },
+    {
+      "type": "blog",
+      "id": "blog_handle",
+      "label": "Seleccionar Blog"
+    },
+    {
+      "type": "text",
+      "id": "filter_tag",
+      "label": "Filtrar por etiqueta (Opcional)",
+      "info": "Escribe una etiqueta exacta (ej: 'Tips') para mostrar solo esos artículos. Déjalo vacío para mostrar todo."
+    },
+    {
+      "type": "header",
+      "content": "Textos"
+    },
+    {
+      "type": "text",
+      "id": "heading",
+      "label": "Título de la Sección",
+      "default": "Nuevo en nuestro Blog"
+    },
+    {
+      "type": "text",
+      "id": "subheading",
+      "label": "Subtítulo (Opcional)"
+    },
+    {
+      "type": "header",
+      "content": "Estilo de Tarjeta"
+    },
+    {
+      "type": "color",
+      "id": "card_bg",
+      "label": "Fondo de la tarjeta",
+      "default": "#f4f4f4"
+    },
+    {
+      "type": "color",
+      "id": "text_color",
+      "label": "Color de texto",
+      "default": "#111111"
+    },
+    {
+      "type": "header",
+      "content": "Espaciados"
+    },
+    { "type": "range", "id": "gap",  "label": "Espacio entre tarjetas", "min": 8, "max": 32, "step": 1, "default": 16 },
+    { "type": "range", "id": "edge", "label": "Padding lateral", "min": 0, "max": 40, "step": 1, "default": 16 },
+    { "type": "range", "id": "vpad", "label": "Padding vertical", "min": 0, "max": 60, "step": 4, "default": 24 }
+  ],
+  "presets": [
+    {
+      "name": "2SephiBlog (Blog Feed)"
+    }
+  ]
+}
+{% endschema %}

@@ -1,0 +1,33 @@
+<div class="sephi-whatsapp-link-container">
+  <a
+    href="https://api.whatsapp.com/send?phone=593998519262&text=¡Hola%20Peluquero!%20Estoy%20Interesadx%20en%20{{ product.title | url_param_escape }}"
+    target="_blank"
+    rel="noopener noreferrer"
+    class="sephi-whatsapp-link"
+  >
+    Consulta por Whatsapp
+  </a>
+</div>
+
+<style>
+  .sephi-whatsapp-link-container {
+    margin-top: 15px;
+    text-align: center; /* Mobile default: Center */
+  }
+
+  .sephi-whatsapp-link {
+    color: #000;
+    text-decoration: underline;
+    font-family: 'Poppins', sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  @media (min-width: 768px) {
+    .sephi-whatsapp-link-container {
+      text-align: left; /* Desktop: Left aligned */
+      padding-left: 5px; /* Slight adjustment to match button edge */
+    }
+  }
+</style>

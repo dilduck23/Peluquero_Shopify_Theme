@@ -1,0 +1,97 @@
+{% comment %} Archivo: snippets/custom-header-desktop.liquid {% endcomment %}
+
+{%- if section.settings.topbar_enable -%}
+  <div
+    id="AnnounceBar"
+    class="announce-bar"
+    style="
+      --ab-bg: {{ section.settings.topbar_bg }};
+      --ab-fg: {{ section.settings.topbar_fg }};
+      --ab-fs: {{ section.settings.topbar_font_size }}px;
+      --ab-pad-y: {{ section.settings.topbar_pad_y }}px;
+    "
+    {% if section.settings.topbar_show_only_home and request.page_type != 'index' %}hidden{% endif %}
+  >
+    {%- assign href = section.settings.topbar_link_url -%}
+    {%- if href != blank -%}
+      <a class="announce-bar__full" href="{{ href }}"
+         aria-label="{{ section.settings.topbar_link_label | default: section.settings.topbar_text | strip_html }}">
+        <div class="announce-bar__inner">
+          <div class="announce-bar__msg">
+            {{ section.settings.topbar_text }}
+            {%- if section.settings.topbar_link_label != blank -%}
+              <span class="announce-bar__link">{{ section.settings.topbar_link_label }}</span>
+            {%- endif -%}
+          </div>
+        </div>
+      </a>
+    {%- else -%}
+      <div class="announce-bar__inner">
+        <div class="announce-bar__msg">
+          {{ section.settings.topbar_text }}
+        </div>
+      </div>
+    {%- endif -%}
+  </div>
+{%- endif -%}
+
+<header class="header-mega" id="MegaHeaderAveda">
+  <div class="header-mega__inner">
+    <div class="header-mega__logo">
+      <a href="{{ routes.root_url }}">
+        {% if section.settings.desktop_logo_image %}
+          <img src="{{ section.settings.desktop_logo_image | image_url }}" alt="{{ shop.name }} Logo">
+        {% else %}
+          <span>{{ shop.name }}</span>
+        {% endif %}
+      </a>
+    </div>
+    <div class="header-mega__bottom-row">
+      <nav>
+        <ul class="header-mega__nav">
+          {%- for link in linklists[section.settings.desktop_primary_menu].links -%}
+            <li class="header-mega__nav-item">
+              <a href="{{ link.url }}">{{ link.title }}</a>
+              {%- if link.links.size > 0 -%}
+                <div class="header-mega__dropdown">
+                  <div class="header-mega__dropdown-inner">
+                    {% for sub_link in link.links %}
+                      {% case sub_link.handle %}
+                        {% when 'columna-imagen-1' %}{% if section.settings.promo_image_1 != blank %}<div class="header-mega__image-column"><a href="{{ section.settings.promo_image_1_link }}"><img src="{{ section.settings.promo_image_1 | image_url: width: 500 }}" alt="{{ section.settings.promo_image_1.alt | escape }}"></a></div>{% endif %}
+                        {% when 'columna-imagen-2' %}{% if section.settings.promo_image_2 != blank %}<div class="header-mega__image-column"><a href="{{ section.settings.promo_image_2_link }}"><img src="{{ section.settings.promo_image_2 | image_url: width: 500 }}" alt="{{ section.settings.promo_image_2.alt | escape }}"></a></div>{% endif %}
+                        {% when 'columna-imagen-3' %}{% if section.settings.promo_image_3 != blank %}<div class="header-mega__image-column"><a href="{{ section.settings.promo_image_3_link }}"><img src="{{ section.settings.promo_image_3 | image_url: width: 500 }}" alt="{{ section.settings.promo_image_3.alt | escape }}"></a></div>{% endif %}
+                        {% else %}
+                          <div class="header-mega__column"><a href="{{ sub_link.url }}" class="header-mega__column-title">{{ sub_link.title }}</a>{% for child_link in sub_link.links %}<a href="{{ child_link.url }}">{{ child_link.title }}</a>{% endfor %}</div>
+                      {% endcase %}
+                    {% endfor %}
+                  </div>
+                </div>
+              {%- endif -%}
+            </li>
+          {%- endfor -%}
+        </ul>
+      </nav>
+      <div class="header-mega__icons">
+        <button type="button" class="header-icon" aria-label="Abrir búsqueda" id="SearchIconButton">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+        </button>
+        <a href="{{ routes.account_url }}" class="header-icon" aria-label="Cuenta">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path></svg>
+        </a>
+        
+        {% comment %} --- ICONO CARRITO DESKTOP (CONFIGURADO PARA POPUP) --- {% endcomment %}
+        <a href="{{ routes.cart_url }}" class="header-icon js-open-cart-drawer" data-action="open-cart" aria-label="Carrito">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"></path></svg>
+          <span class="cart-count-bubble" {% if cart.item_count == 0 %}style="display:none"{% endif %}>{{ cart.item_count }}</span>
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <div id="HeaderSpacer" style="height:0;"></div>
+
+</header>
+<div class="search-drawer" id="SearchDrawer">
+  <button type="button" class="search-drawer__close" aria-label="Cerrar búsqueda" id="SearchCloseButton"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path></svg></button>
+  <form action="{{ routes.search_url }}" method="get" class="search-drawer__form"><input type="hidden" name="type" value="product"><input type="search" name="q" class="search-drawer__input" placeholder="Search" aria-label="Search" id="SearchInput"></form>
+</div>

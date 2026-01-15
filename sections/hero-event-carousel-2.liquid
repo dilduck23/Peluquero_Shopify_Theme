@@ -1,0 +1,331 @@
+{% comment %}
+  Hero Events Carousel (v5.1)
+  - Imagen arriba + badge “Faltan X días”
+  - Banda inferior con fecha tipo “calendario”, título, hora y ubicación
+  - Arreglos:
+      ▸ Forzar visibilidad de textos del badge/fecha (evita overrides del tema)
+      ▸ Normalización de hour/location cuando vienen como lista/JSON (sin [“ … ”])
+{% endcomment %}
+
+{% assign now_s   = 'now' | date: '%s' | plus: 0 %}
+{% assign today_s = 'now' | date: '%Y-%m-%d' | date: '%s' | plus: 0 %}
+
+<section class="events-row section-{{ section.id }}"
+  style="
+    --gap: {{ section.settings.gap | default: 16 }}px;
+    --edge: {{ section.settings.edge | default: 16 }}px;
+    --vpad: {{ section.settings.vpad | default: 24 }}px;
+
+    --card-w-desktop: 310px;
+    --card-w-mobile: {{ section.settings.card_w_mobile | default: 250 }}px;
+
+    --h-img: 180px;
+    --h-band: 120px;
+
+    --ff: 'Poppins', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans';
+    --title-size: 16px;
+    --desc-size: 13px;
+
+    --title-color: #111;
+    --desc-color: #333;
+  "
+>
+  <div class="ev__header">
+    {% if section.settings.title != blank %}
+      <h2 class="ev__title">{{ section.settings.title }}</h2>
+    {% endif %}
+  </div>
+
+  <div class="ev__viewport">
+    <div class="ev__track" role="list" tabindex="0">
+      {% assign src_blog = section.settings.blog %}
+      {% assign max_items = section.settings.limit | default: 10 %}
+      {% assign rendered = 0 %}
+
+      {% if src_blog == blank %}
+        {% if request.design_mode %}
+          <div style="padding:12px 16px;margin:0 var(--edge);background:#fff3cd;border:1px solid #ffeeba;border-radius:8px;color:#856404;">
+            Selecciona un <strong>Blog fuente</strong> en la configuración de la sección.
+          </div>
+        {% endif %}
+      {% else %}
+
+        {% assign stamped = '' %}
+        {% for a in src_blog.articles %}
+          {% assign date_obj = a.metafields.event.date | default: a.metafields.custom.event_date %}
+          {% if date_obj != blank %}
+            {% assign date_str = date_obj | date: '%Y-%m-%d' %}
+            {% assign dts = date_str | date: '%s' | plus: 0 %}
+            {% assign stamped = stamped | append: dts | append: '|' | append: a.id | append: ',' %}
+          {% endif %}
+        {% endfor %}
+
+        {% assign items = stamped | split: ',' | sort %}
+        {% for pair in items %}
+          {% if pair == '' %}{% continue %}{% endif %}
+          {% assign parts  = pair | split: '|' %}
+          {% assign dts    = parts[0] | plus: 0 %}
+          {% assign art_id = parts[1] | plus: 0 %}
+
+          {% if section.settings.future_only and dts < today_s %}
+            {% continue %}
+          {% endif %}
+
+          {% assign article = src_blog.articles | where: 'id', art_id | first %}
+          {% if article == blank %}{% continue %}{% endif %}
+
+          {% assign diff_s = dts | minus: today_s %}
+          {% assign diff_d = diff_s | divided_by: 86400 %}
+
+          {% assign badge = '' %}
+          {% if diff_d > 1 %}
+            {% assign badge = 'Faltan ' | append: diff_d | append: ' días' %}
+          {% elsif diff_d == 1 %}
+            {% assign badge = 'Falta 1 día' %}
+          {% elsif diff_d == 0 %}
+            {% assign badge = '¡Hoy!' %}
+          {% elsif diff_d < 0 and section.settings.show_past_badge %}
+            {% assign badge = 'Finalizado' %}
+          {% endif %}
+
+          {% assign title = article.metafields.event.title | default: article.metafields.custom.event_title | default: article.title %}
+          {% assign img   = article.image %}
+          {% assign alt_txt = img.alt | default: title %}
+
+          {%- comment -%} === Metafields hora/ubicación: normalizar texto vs lista/JSON === {%- endcomment -%}
+          {% assign ev_hour_raw = article.metafields.event.hour.value | default: article.metafields.event.hour | default: article.metafields.custom.event_hour.value | default: article.metafields.custom.event_hour %}
+          {% assign ev_loc_raw  = article.metafields.event.location.value | default: article.metafields.event.location | default: article.metafields.custom.event_location.value | default: article.metafields.custom.event_location %}
+
+          {%- capture _hour_json -%}{{ ev_hour_raw | json }}{%- endcapture -%}
+          {%- capture _loc_json  -%}{{ ev_loc_raw  | json }}{%- endcapture -%}
+
+          {% assign ev_hour = ev_hour_raw %}
+          {% assign ev_loc  = ev_loc_raw  %}
+
+          {%- comment -%} si parece array/JSON => parsear y unir {%- endcomment -%}
+          {% if _hour_json contains '[' %}
+            {% assign arr = ev_hour_raw | parse_json %}
+            {% if arr and arr.size > 0 %}
+              {% assign ev_hour = arr | join: ', ' %}
+            {% endif %}
+          {% endif %}
+
+          {% if _loc_json contains '[' %}
+            {% assign arr2 = ev_loc_raw | parse_json %}
+            {% if arr2 and arr2.size > 0 %}
+              {% assign ev_loc = arr2 | join: ', ' %}
+            {% endif %}
+          {% endif %}
+
+          {%- comment -%} Fallback por si viniera como string con corchetes {%- endcomment -%}
+          {% if ev_loc contains '[' or ev_loc contains ']' or ev_loc contains '"' %}
+            {% assign ev_loc = ev_loc | remove: '[' | remove: ']' | remove: '"' %}
+          {% endif %}
+          {% if ev_hour contains '[' or ev_hour contains ']' or ev_hour contains '"' %}
+            {% assign ev_hour = ev_hour | remove: '[' | remove: ']' | remove: '"' %}
+          {% endif %}
+
+          {%- comment -%} Fecha visible (día/mes) {%- endcomment -%}
+          {% assign day_txt = dts | date: '%d' %}
+          {% assign month_map = 'ENE,FEB,MAR,ABR,MAY,JUN,JUL,AGO,SEP,OCT,NOV,DIC' | split: ',' %}
+          {% assign m_num = dts | date: '%m' | plus: 0 %}
+          {% assign m_idx = m_num | minus: 1 %}
+          {% assign mon_txt = month_map[m_idx] %}
+
+          <article class="ev__card" role="listitem">
+            <a class="ev__link" href="{{ article.url }}">
+              <div class="ev__media">
+                {% if img %}
+                  {{ img | image_url: width: 900 | image_tag: loading: 'lazy', widths: '480,720,900', class: 'ev__img', alt: alt_txt }}
+                {% else %}
+                  <div class="ev__placeholder"></div>
+                {% endif %}
+
+                {% if badge != blank %}
+                  {% assign badge_class = '' %}
+                  {% if diff_d > 0 %}{% assign badge_class = 'ev__badge--futuro' %}
+                  {% elsif diff_d == 0 %}{% assign badge_class = 'ev__badge--hoy' %}
+                  {% else %}{% assign badge_class = 'ev__badge--finalizado' %}{% endif %}
+                  <span class="ev__badge {{ badge_class }}">{{ badge }}</span>
+                {% endif %}
+              </div>
+
+              <div class="ev__band">
+                <div class="ev__datebox">
+                  <div class="ev__date-day">{{ day_txt }}</div>
+                  <div class="ev__date-mon">{{ mon_txt }}</div>
+                </div>
+                <div class="ev__info">
+                  <h3 class="ev__title-card">{{ title }}</h3>
+                  {% if ev_hour != blank %}
+                    <p class="ev__row"><span class="ev__label">Hora:</span> {{ ev_hour }}</p>
+                  {% endif %}
+                  {% if ev_loc != blank %}
+                    <p class="ev__row"><span class="ev__label">Ubicación:</span> {{ ev_loc }}</p>
+                  {% endif %}
+                </div>
+              </div>
+            </a>
+          </article>
+
+          {% assign rendered = rendered | plus: 1 %}
+          {% if rendered >= max_items %}{% break %}{% endif %}
+        {% endfor %}
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+<style>
+.section-{{ section.id }}{
+  font-family: var(--ff);
+  margin: 64px auto;
+  max-width: 1280px;
+  padding: 0 var(--edge);
+  box-sizing: border-box;
+}
+
+/* Header */
+.section-{{ section.id }} .ev__header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:var(--vpad) var(--edge) var(--vpad);
+}
+.section-{{ section.id }} .ev__title{
+  margin:0;font-weight:800;font-size:22px;
+}
+
+/* Carrusel */
+.section-{{ section.id }} .ev__track{
+  display:grid;
+  grid-auto-flow:column;
+  grid-auto-columns:var(--card-w-mobile);
+  gap:var(--gap);
+  overflow-x:auto;
+  padding-inline:var(--edge);
+  padding-bottom:var(--vpad);
+  scroll-snap-type:x mandatory;
+  scrollbar-width:none;
+}
+.section-{{ section.id }} .ev__track::-webkit-scrollbar{display:none}
+@media(min-width:750px){
+  .section-{{ section.id }} .ev__track{grid-auto-columns:var(--card-w-desktop);}
+}
+
+/* Tarjeta */
+.section-{{ section.id }} .ev__card{
+  background:#fff;border-radius:8px;overflow:hidden;
+  scroll-snap-align:start;
+  box-shadow:0 3px 10px rgba(0,0,0,.10);
+  transition:transform .25s ease, box-shadow .25s ease;
+}
+.section-{{ section.id }} .ev__card:hover{
+  transform:translateY(-3px);
+  box-shadow:0 8px 18px rgba(0,0,0,.14);
+}
+
+/* Imagen superior */
+.section-{{ section.id }} .ev__media{position:relative;width:100%;height:var(--h-img);background:#f5f5f5}
+.section-{{ section.id }} .ev__img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;transition:transform .3s ease;}
+
+/* Badge – forzar visibilidad del texto */
+.section-{{ section.id }} .ev__badge{
+  position:absolute;top:10px;left:10px;z-index:3;
+  display:inline-flex;align-items:center;justify-content:center;
+  padding:6px 12px;border-radius:999px;line-height:1;
+  font-size:12px;font-weight:800;letter-spacing:.2px;
+  white-space:nowrap;color:#fff !important;
+}
+.section-{{ section.id }} .ev__badge--futuro{background:#111;}
+.section-{{ section.id }} .ev__badge--hoy{background:#FF1051;}
+.section-{{ section.id }} .ev__badge--finalizado{background:#666;}
+
+/* Banda inferior */
+.section-{{ section.id }} .ev__band{
+  display:grid;grid-template-columns:auto 1fr;gap:14px;
+  padding:12px 14px 14px;background:#fff;min-height:var(--h-band);
+  align-items:start;
+}
+@media(min-width:750px){
+  .section-{{ section.id }} .ev__band{padding:14px 16px 16px;}
+}
+
+/* Fecha tipo calendario – forzar color del texto */
+.section-{{ section.id }} .ev__datebox{
+  background:#111;border-radius:8px;color:#fff !important;
+  width:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:8px 0;line-height:1;box-shadow:inset 0 0 0 3px #fff;
+}
+.section-{{ section.id }} .ev__date-day{font-size:22px;font-weight:900;margin-bottom:4px;color:#fff !important}
+.section-{{ section.id }} .ev__date-mon{font-size:13px;font-weight:800;letter-spacing:.6px;color:#fff !important}
+
+/* Info */
+.section-{{ section.id }} .ev__info{display:flex;flex-direction:column;gap:4px}
+.section-{{ section.id }} .ev__title-card{
+  font-size:var(--title-size);font-weight:800;color:var(--title-color);
+  margin:0 0 2px 0;line-height:1.25;
+}
+.section-{{ section.id }} .ev__row{font-size:var(--desc-size);color:var(--desc-color);margin:0;line-height:1.35;}
+.section-{{ section.id }} .ev__label{font-weight:800;color:#111;margin-right:4px}
+
+/* Limpia subrayados */
+.section-{{ section.id }} .ev__link,
+.section-{{ section.id }} .ev__link *{text-decoration:none!important;color:inherit}
+
+.section-{{ section.id }} .ev__img {
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  object-position: top center; /* ✅ Mantiene el foco en la parte superior */
+  display:block;
+  transition:transform .3s ease;
+}
+
+
+/* === Compacto para esta sección (Hero Events Carousel) === */
+.section-{{ section.id }}{
+  margin: 24px auto;                 /* antes 64px */
+}
+
+/* Header más pegado */
+.section-{{ section.id }} .ev__header{
+  padding: 8px 0 8px;                /* antes var(--vpad) var(--edge) var(--vpad) */
+}
+
+/* Carrusel con menos relleno */
+.section-{{ section.id }} .ev__track{
+  padding-inline: 8px;               /* antes var(--edge) */
+  padding-bottom: 8px;               /* antes var(--vpad) */
+  gap: 10px;                         /* antes var(--gap) (suele ser 16px) */
+}
+
+/* Banda inferior más compacta */
+.section-{{ section.id }} .ev__band{
+  padding: 10px 12px 12px;           /* antes 12–16px */
+  min-height: 108px;                 /* opcional: baja un poco la altura */
+}
+
+/* Tipos con un poquito menos de aire */
+.section-{{ section.id }} .ev__title-card{ margin: 0 0 2px; }
+.section-{{ section.id }} .ev__row{ line-height: 1.3; }
+
+</style>
+
+{% schema %}
+{
+  "name": "Hero Events Carousel",
+  "settings": [
+    { "type": "text", "id": "title", "label": "Título de la sección", "default": "Próximos eventos" },
+    { "type": "blog", "id": "blog", "label": "Blog fuente" },
+    { "type": "checkbox", "id": "future_only", "label": "Mostrar solo eventos futuros (incluye hoy)", "default": true },
+    { "type": "checkbox", "id": "show_past_badge", "label": "Mostrar badge para pasados", "default": false },
+    { "type": "number", "id": "limit", "label": "Máximo de tarjetas", "default": 10 },
+    { "type": "range", "id": "gap", "label": "Espacio entre tarjetas (px)", "min": 8, "max": 32, "step": 1, "default": 16 },
+    { "type": "range", "id": "edge", "label": "Padding lateral (px)", "min": 0, "max": 40, "step": 1, "default": 16 },
+    { "type": "range", "id": "vpad", "label": "Padding vertical (px)", "min": 0, "max": 80, "step": 1, "default": 24 },
+    { "type": "range", "id": "card_w_mobile", "label": "Ancho de tarjeta en mobile (px)", "min": 220, "max": 320, "step": 1, "default": 250 }
+  ],
+  "presets": [{ "name": "Hero Events Carousel" }]
+}
+{% endschema %}

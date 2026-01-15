@@ -1,0 +1,201 @@
+{% comment %}
+  Sección: Información Adicional (Collapsible Rows)
+  - Estilo minimalista (Acordeón tipo lista) igual que el Inventario
+{% endcomment %}
+
+{%- liquid
+  assign has_rows = false
+  for b in section.blocks
+    if b.type == 'collapsible_row'
+      assign html = b.settings.row_html | strip
+      if html != ''
+        assign has_rows = true
+        break
+      endif
+    endif
+  endfor
+-%}
+
+{% if has_rows %}
+  <section class="info-extra section-{{ section.id }}">
+    <div class="info-extra__wrap page-width">
+      {% if section.settings.title != blank or section.settings.subtitle != blank %}
+        <header class="info-extra__header">
+          {% if section.settings.title != blank %}
+            <h2 class="info-extra__title">{{ section.settings.title }}</h2>
+          {% endif %}
+          {% if section.settings.subtitle != blank %}
+            <p class="info-extra__subtitle">{{ section.settings.subtitle }}</p>
+          {% endif %}
+        </header>
+      {% endif %}
+
+      <div class="info-extra__stack">
+        {% for block in section.blocks %}
+          {% if block.type == 'collapsible_row' %}
+            {% assign row_html_clean = block.settings.row_html | strip %}
+            {% if row_html_clean != '' %}
+              <details
+                class="ix-row"
+                {% if block.settings.open_by_default %}
+                  open
+                {% endif %}
+                {{ block.shopify_attributes }}
+              >
+                <summary class="ix-row__summary">
+                  <span class="ix-row__title">{{ block.settings.row_title | default: 'Detalle' }}</span>
+                  <span class="ix-row__chev" aria-hidden="true">
+                    <svg
+                      class="ix-row__chev-svg"
+                      viewBox="0 0 24 24"
+                      width="16"
+                      height="16"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2.5"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <polyline points="6 9 12 15 18 9"></polyline>
+                    </svg>
+                  </span>
+                </summary>
+                <div class="ix-row__content rte">
+                  {{ block.settings.row_html }}
+                </div>
+              </details>
+            {% endif %}
+          {% endif %}
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+{% endif %}
+
+<style>
+  .section-{{ section.id }} {
+    --ix-edge: 16px;
+    --ix-border: #E5E7EB;
+    --ix-bg: #fff;
+    padding-top: {{ section.settings.padding_top | default: 20 }}px;
+    padding-bottom: {{ section.settings.padding_bottom | default: 20 }}px;
+  }
+
+  .info-extra__wrap {
+    padding-left: var(--ix-edge);
+    padding-right: var(--ix-edge);
+  }
+
+  .info-extra__header {
+    margin-bottom: 20px;
+  }
+  .info-extra__title {
+    font-family: 'Poppins', sans-serif;
+    font-size: 20px;
+    font-weight: 700;
+    margin: 0 0 6px;
+    color: #121212;
+  }
+  .info-extra__subtitle {
+    color: #6B7280;
+    font-size: 14px;
+    margin: 0;
+  }
+
+  /* Stack layout (vertical list) */
+  .info-extra__stack {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .ix-row {
+    border: none;
+    border-top: 1px solid var(--ix-border);
+    background: var(--ix-bg);
+  }
+  /* Borde inferior solo en el último elemento para cerrar la lista visualmente, o en todos si se prefiere estilo lista completa.
+     El inventario tiene border-bottom en el contenedor. Aquí son items individuales.
+     Para igualar: cada item tiene border-top, y el último debería tener border-bottom si queremos cerrar. */
+  .ix-row:last-child {
+    border-bottom: 1px solid var(--ix-border);
+  }
+
+  .ix-row__summary {
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 16px 0;
+    cursor: pointer;
+  }
+  .ix-row__summary::-webkit-details-marker { display: none; }
+
+  .ix-row__title {
+    flex: 1;
+    font-family: 'Poppins', sans-serif;
+    font-size: 16px;
+    font-weight: 600;
+    color: #121212;
+    letter-spacing: -0.01em;
+  }
+
+  .ix-row__chev-svg {
+    transition: transform .25s ease;
+    color: #121212;
+  }
+  details[open] .ix-row__chev-svg { transform: rotate(180deg); }
+
+  .ix-row__content {
+    padding: 0 0 16px;
+    color: #374151;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  .ix-row__content p { margin: 0 0 10px; }
+  .ix-row__content p:last-child { margin: 0; }
+  .ix-row__content ul { padding-left: 20px; margin: 10px 0; }
+  .ix-row__content li { margin-bottom: 5px; }
+</style>
+
+{% schema %}
+{
+  "name": "Info Producto",
+  "settings": [
+    { "type": "text", "id": "title", "label": "Título", "default": "Información Adicional" },
+    { "type": "text", "id": "subtitle", "label": "Subtítulo (opcional)" },
+    { "type": "header", "content": "Espaciado" },
+    {
+      "type": "range",
+      "id": "padding_top",
+      "label": "Padding Superior",
+      "min": 0,
+      "max": 60,
+      "step": 4,
+      "default": 20
+    },
+    {
+      "type": "range",
+      "id": "padding_bottom",
+      "label": "Padding Inferior",
+      "min": 0,
+      "max": 60,
+      "step": 4,
+      "default": 20
+    }
+  ],
+  "blocks": [
+    {
+      "type": "collapsible_row",
+      "name": "Fila colapsable",
+      "settings": [
+        { "type": "text", "id": "row_title", "label": "Título de la fila", "default": "Título" },
+        { "type": "liquid", "id": "row_html", "label": "Contenido (HTML/Liquid)", "info": "Escribe HTML válido." },
+        { "type": "checkbox", "id": "open_by_default", "label": "Abrir por defecto", "default": false }
+      ]
+    }
+  ],
+  "max_blocks": 12,
+  "presets": [{ "name": "Info Producto" }]
+}
+{% endschema %}

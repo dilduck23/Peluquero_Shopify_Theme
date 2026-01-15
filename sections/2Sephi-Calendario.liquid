@@ -1,0 +1,807 @@
+{% comment %}
+  2SephiCalendar: Calendario de Activaciones
+  - Muestra eventos del metaobjeto "activacion"
+  - Vista horizontal en desktop, vertical en mobile
+  - Colores rotativos: #FF90BC, #FFC0D9, #F9F9E0, #8ACDD7
+  - Lógica: 7 días antes (4 para Promoción) hasta 1 día después
+  - Popup con info completa y botón agregar a calendario
+  - Se oculta si no hay eventos
+{% endcomment %}
+
+{%- liquid
+  assign colors = '#FF90BC,#FFC0D9,#F9F9E0,#8ACDD7' | split: ','
+  assign colors_size = colors.size
+  assign metaobject_type = 'activacion'
+  assign now_timestamp = 'now' | date: '%s' | plus: 0
+  assign one_day_seconds = 86400
+  assign seven_days_seconds = 604800
+  assign four_days_seconds = 345600
+  assign view_all_url = 'https://elpeluquero.ec/pages/calendario-peluquero'
+  assign valid_count = 0
+-%}
+
+{% comment %} Pre-calcular cuántos eventos válidos hay {% endcomment %}
+{%- for item in shop.metaobjects[metaobject_type].values -%}
+  {%- assign evt_title = item.title.value | default: '' -%}
+  {%- assign evt_type = item.type.value | default: '' -%}
+  {%- assign evt_start = item.start_date.value | default: '' -%}
+  {%- assign evt_end = item.end_date.value | default: evt_start -%}
+  {%- assign evt_desc = item.description_text.value | default: '' -%}
+
+  {%- unless evt_title == blank or evt_start == blank or evt_type == blank or evt_desc == blank -%}
+    {%- assign start_timestamp = evt_start | date: '%s' | plus: 0 -%}
+    {%- assign end_timestamp = evt_end | date: '%s' | plus: 0 -%}
+    {%- assign end_plus_one = end_timestamp | plus: one_day_seconds -%}
+
+    {%- if evt_type == 'Promoción' -%}
+      {%- assign days_before = four_days_seconds -%}
+    {%- else -%}
+      {%- assign days_before = seven_days_seconds -%}
+    {%- endif -%}
+
+    {%- assign show_from = start_timestamp | minus: days_before -%}
+
+    {%- if now_timestamp >= show_from and now_timestamp <= end_plus_one -%}
+      {%- assign valid_count = valid_count | plus: 1 -%}
+    {%- endif -%}
+  {%- endunless -%}
+{%- endfor -%}
+
+{% comment %} Solo mostrar si hay eventos válidos {% endcomment %}
+{%- if valid_count > 0 -%}
+  <section
+    class="cal2 section-{{ section.id }}"
+    style="
+      --gap: {{ section.settings.gap | default: 16 }}px;
+      --edge: {{ section.settings.edge | default: 16 }}px;
+      --vpad: {{ section.settings.vpad | default: 24 }}px;
+    "
+  >
+    <div class="cal2__header">
+      <div class="cal2__header-left">
+        {% if section.settings.heading != blank %}
+          <h2 class="cal2__h2">{{ section.settings.heading }}</h2>
+        {% endif %}
+        {% if section.settings.subheading != blank %}
+          <div class="cal2__sub rte">{{ section.settings.subheading }}</div>
+        {% endif %}
+        <a href="{{ view_all_url }}" class="cal2__view-all cal2__view-all--mobile"> Ver más ▸ </a>
+      </div>
+      <a href="{{ view_all_url }}" class="cal2__view-all cal2__view-all--desktop"> Ver más ▸ </a>
+    </div>
+
+    <div class="cal2__slider-wrapper">
+      <button class="cal2__nav cal2__nav--prev" aria-label="Anterior" type="button">‹</button>
+
+      <div class="cal2__slider" role="list">
+        {% assign color_index = 0 %}
+
+        {% for item in shop.metaobjects[metaobject_type].values %}
+          {% comment %} Extraer campos {% endcomment %}
+          {% assign evt_title = item.title.value | default: '' %}
+          {% assign evt_type = item.type.value | default: '' %}
+          {% assign evt_start = item.start_date.value | default: '' %}
+          {% assign evt_end = item.end_date.value | default: evt_start %}
+          {% assign evt_hour = item.hour.value | default: '' %}
+          {% assign evt_desc = item.description_text.value | default: '' %}
+          {% assign evt_locations = item.locations.value | default: '' %}
+          {% assign evt_btn_text = item.button_text.value | default: '' %}
+          {% assign evt_btn_link = item.button_link.value | default: '' %}
+
+          {% comment %} Validar campos obligatorios {% endcomment %}
+          {% if evt_title == blank or evt_start == blank or evt_type == blank or evt_desc == blank %}
+            {% continue %}
+          {% endif %}
+
+          {% comment %} Calcular timestamps {% endcomment %}
+          {% assign start_timestamp = evt_start | date: '%s' | plus: 0 %}
+          {% assign end_timestamp = evt_end | date: '%s' | plus: 0 %}
+          {% assign end_plus_one = end_timestamp | plus: one_day_seconds %}
+
+          {% comment %} Determinar días antes según tipo {% endcomment %}
+          {% if evt_type == 'Promoción' %}
+            {% assign days_before = four_days_seconds %}
+          {% else %}
+            {% assign days_before = seven_days_seconds %}
+          {% endif %}
+
+          {% assign show_from = start_timestamp | minus: days_before %}
+
+          {% comment %} Verificar si debe mostrarse {% endcomment %}
+          {% if now_timestamp < show_from or now_timestamp > end_plus_one %}
+            {% continue %}
+          {% endif %}
+
+          {% comment %} Color rotativo {% endcomment %}
+          {% assign bg_color = colors[color_index] %}
+          {% assign color_index = color_index | plus: 1 | modulo: colors_size %}
+
+          {% comment %} Formatear fecha en español - Si start_date ya pasó, mostrar HOY {% endcomment %}
+          {% assign today_str = 'now' | date: '%Y-%m-%d' %}
+          {% assign today_timestamp = 'now' | date: '%s' | plus: 0 %}
+
+          {% if start_timestamp < today_timestamp %}
+            {% comment %} El evento ya empezó, mostrar fecha de hoy {% endcomment %}
+            {% assign display_date = today_str %}
+          {% else %}
+            {% assign display_date = evt_start %}
+          {% endif %}
+
+          {% assign day_num = display_date | date: '%d' %}
+          {% assign month_num = display_date | date: '%-m' | plus: 0 %}
+          {% assign weekday_num = display_date | date: '%w' | plus: 0 %}
+
+          {% comment %} Si es hoy, mostrar ¡VEN HOY! en lugar del día de la semana {% endcomment %}
+          {% if display_date == today_str %}
+            {% assign weekday_es = '¡VEN HOY!' %}
+          {% else %}
+            {% case weekday_num %}
+              {% when 0 -%}
+                {%- assign weekday_es = 'DOMINGO' %}
+              {% when 1 -%}
+                {%- assign weekday_es = 'LUNES' %}
+              {% when 2 -%}
+                {%- assign weekday_es = 'MARTES' %}
+              {% when 3 -%}
+                {%- assign weekday_es = 'MIÉRCOLES' %}
+              {% when 4 -%}
+                {%- assign weekday_es = 'JUEVES' %}
+              {% when 5 -%}
+                {%- assign weekday_es = 'VIERNES' %}
+              {% when 6 -%}
+                {%- assign weekday_es = 'SÁBADO' %}
+            {% endcase %}
+          {% endif %}
+
+          {% case month_num %}
+            {% when 1 -%}
+              {%- assign month_es = 'ENE' %}
+            {% when 2 -%}
+              {%- assign month_es = 'FEB' %}
+            {% when 3 -%}
+              {%- assign month_es = 'MAR' %}
+            {% when 4 -%}
+              {%- assign month_es = 'ABR' %}
+            {% when 5 -%}
+              {%- assign month_es = 'MAY' %}
+            {% when 6 -%}
+              {%- assign month_es = 'JUN' %}
+            {% when 7 -%}
+              {%- assign month_es = 'JUL' %}
+            {% when 8 -%}
+              {%- assign month_es = 'AGO' %}
+            {% when 9 -%}
+              {%- assign month_es = 'SEP' %}
+            {% when 10 -%}
+              {%- assign month_es = 'OCT' %}
+            {% when 11 -%}
+              {%- assign month_es = 'NOV' %}
+            {% when 12 -%}
+              {%- assign month_es = 'DIC' %}
+          {% endcase %}
+
+          {% comment %} Fecha fin formateada {% endcomment %}
+          {% assign end_day = evt_end | date: '%d' %}
+          {% assign end_month_num = evt_end | date: '%-m' | plus: 0 %}
+          {% case end_month_num %}
+            {% when 1 -%}
+              {%- assign end_month_es = 'Ene' %}
+            {% when 2 -%}
+              {%- assign end_month_es = 'Feb' %}
+            {% when 3 -%}
+              {%- assign end_month_es = 'Mar' %}
+            {% when 4 -%}
+              {%- assign end_month_es = 'Abr' %}
+            {% when 5 -%}
+              {%- assign end_month_es = 'May' %}
+            {% when 6 -%}
+              {%- assign end_month_es = 'Jun' %}
+            {% when 7 -%}
+              {%- assign end_month_es = 'Jul' %}
+            {% when 8 -%}
+              {%- assign end_month_es = 'Ago' %}
+            {% when 9 -%}
+              {%- assign end_month_es = 'Sep' %}
+            {% when 10 -%}
+              {%- assign end_month_es = 'Oct' %}
+            {% when 11 -%}
+              {%- assign end_month_es = 'Nov' %}
+            {% when 12 -%}
+              {%- assign end_month_es = 'Dic' %}
+          {% endcase %}
+
+          {% assign unique_id = 'evt-' | append: forloop.index %}
+
+          <article
+            class="cal2__card"
+            role="listitem"
+            style="--card-bg: {{ bg_color }};"
+            data-popup-trigger="{{ unique_id }}"
+            data-title="{{ evt_title | escape }}"
+            data-type="{{ evt_type | escape }}"
+            data-start="{{ evt_start }}"
+            data-end="{{ evt_end }}"
+            data-hour="{{ evt_hour | escape }}"
+            data-desc="{{ evt_desc | escape }}"
+            data-locations="{{ evt_locations | escape }}"
+            data-btn-text="{{ evt_btn_text | escape }}"
+            data-btn-link="{{ evt_btn_link | escape }}"
+          >
+            <div class="cal2__date-block">
+              <span class="cal2__weekday">{{ weekday_es }}</span>
+              <span class="cal2__day">{{ day_num }}</span>
+              <span class="cal2__month">{{ month_es }}</span>
+              {% if evt_start != evt_end %}
+                <span class="cal2__until"
+                  >Fin: {{ end_day }}
+                  {{ end_month_es }}.</span
+                >
+              {% endif %}
+            </div>
+
+            <div class="cal2__divider"></div>
+
+            <div class="cal2__info">
+              <span class="cal2__type-badge">{{ evt_type }}</span>
+              <h3 class="cal2__title two-lines">{{ evt_title }}</h3>
+              <p class="cal2__desc">{{ evt_desc }}</p>
+              {% if evt_btn_text != blank and evt_btn_link != blank %}
+                <a href="{{ evt_btn_link }}" class="cal2__cta" onclick="event.stopPropagation();">
+                  {{- evt_btn_text }} ▸</a
+                >
+              {% endif %}
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+
+      <button class="cal2__nav cal2__nav--next" aria-label="Siguiente" type="button">›</button>
+    </div>
+
+    <!-- Mobile: Ver todas las actividades -->
+    <a href="https://elpeluquero.ec/pages/calendario-peluquero" class="cal2__view-all--bottom">
+      Ver las <span class="cal2__total-count">{{ valid_count }}</span> Actividades Disponibles ▸
+    </a>
+  </section>
+
+  {% comment %} POPUP MODAL {% endcomment %}
+  <div class="cal2__popup-overlay" id="cal2-popup-overlay">
+    <div class="cal2__popup">
+      <button class="cal2__popup-close" aria-label="Cerrar" type="button">×</button>
+      <div class="cal2__popup-content">
+        <div class="cal2__popup-header">
+          <span class="cal2__popup-type"></span>
+          <h2 class="cal2__popup-title"></h2>
+        </div>
+        <div class="cal2__popup-details">
+          <div class="cal2__popup-row">
+            <strong>📅 Fecha:</strong>
+            <span class="cal2__popup-date"></span>
+          </div>
+          <div class="cal2__popup-row cal2__popup-hour-row">
+            <strong>🕐 Hora:</strong>
+            <span class="cal2__popup-hour"></span>
+          </div>
+          <div class="cal2__popup-row cal2__popup-locations-row">
+            <strong>📍 Locales:</strong>
+            <span class="cal2__popup-locations"></span>
+          </div>
+        </div>
+        <div class="cal2__popup-desc-container">
+          <p class="cal2__popup-desc"></p>
+        </div>
+        <div class="cal2__popup-actions">
+          <a href="#" class="cal2__popup-btn cal2__popup-btn--primary" target="_blank"></a>
+          <button class="cal2__popup-btn cal2__popup-btn--calendar" type="button">📅 Agregar al Calendario</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <style>
+    .section-{{ section.id }} {
+      --ff: 'Poppins', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: var(--vpad) var(--edge);
+      font-family: var(--ff);
+      color: #000000;
+    }
+
+    /* Header */
+    .section-{{ section.id }} .cal2__header {
+      display: flex; justify-content: space-between; align-items: flex-end;
+      margin-bottom: 24px; gap: 16px;
+    }
+    .section-{{ section.id }} .cal2__h2 {
+      margin: 0; font-weight: 800; font-size: 28px; line-height: 1.2; color: #000000;
+    }
+    .section-{{ section.id }} .cal2__sub { font-size: 14px; color: #000000; margin-top: 4px; }
+    .section-{{ section.id }} .cal2__view-all {
+      font-size: 14px; font-weight: 700; color: #000000; text-decoration: none;
+      border-bottom: 1px solid transparent; white-space: nowrap;
+    }
+    .section-{{ section.id }} .cal2__view-all:hover { border-bottom-color: currentColor; }
+    .section-{{ section.id }} .cal2__view-all--mobile { display: none; margin-top: 8px; }
+    .section-{{ section.id }} .cal2__view-all--desktop { display: inline-block; }
+
+    /* Slider Container */
+    .section-{{ section.id }} .cal2__slider-wrapper {
+      position: relative; display: flex; align-items: center;
+      padding: 0 24px;
+    }
+    .section-{{ section.id }} .cal2__slider {
+      display: flex; gap: var(--gap); overflow-x: auto; scroll-behavior: smooth;
+      scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch;
+      scrollbar-width: none; -ms-overflow-style: none;
+      padding: 16px 8px;
+      margin: -16px -8px;
+    }
+    .section-{{ section.id }} .cal2__slider::-webkit-scrollbar { display: none; }
+
+    /* Nav Buttons */
+    .section-{{ section.id }} .cal2__nav {
+      position: absolute; top: 50%; transform: translateY(-50%);
+      width: 40px; height: 40px; border-radius: 50%; border: none;
+      background: rgba(255,255,255,0.95); box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+      font-size: 24px; cursor: pointer; z-index: 10; color: #000000;
+      display: flex; align-items: center; justify-content: center;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .section-{{ section.id }} .cal2__nav:hover {
+      transform: translateY(-50%) scale(1.1);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+    }
+    .section-{{ section.id }} .cal2__nav--prev { left: -12px; }
+    .section-{{ section.id }} .cal2__nav--next { right: -12px; }
+
+    /* Card - Desktop (Horizontal) - 3 cards per view */
+    .section-{{ section.id }} .cal2__card {
+      flex: 0 0 calc((100% - var(--gap) * 2) / 3); scroll-snap-align: start;
+      min-width: 320px; max-width: 400px;
+      background: var(--card-bg); border-radius: 16px;
+      display: flex; flex-direction: row; padding: 20px;
+      gap: 16px; cursor: pointer;
+      transition: transform 0.2s, box-shadow 0.2s;
+      min-height: 170px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+    }
+    .section-{{ section.id }} .cal2__card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 16px rgba(0,0,0,0.1);
+    }
+
+    /* Date Block - Aligned Top with specific spacing */
+    .section-{{ section.id }} .cal2__date-block {
+      display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start;
+      min-width: 90px; text-align: left; color: #000000;
+    }
+    .section-{{ section.id }} .cal2__weekday {
+      font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;
+      margin-bottom: 2px;
+    }
+    .section-{{ section.id }} .cal2__day {
+      font-size: 42px; font-weight: 900; line-height: 1; margin-bottom: 0;
+    }
+    .section-{{ section.id }} .cal2__month {
+      font-size: 40px; font-weight: 900; text-transform: uppercase; line-height: 1;
+    }
+    .section-{{ section.id }} .cal2__until {
+      font-size: 10px; font-weight: 700; margin-top: 10px;
+    }
+
+    /* Divider */
+    .section-{{ section.id }} .cal2__divider {
+      width: 2px; background: rgba(0,0,0,0.15); border-radius: 1px;
+      align-self: stretch; flex-shrink: 0;
+    }
+
+    /* Info Block - Aligned Top */
+    .section-{{ section.id }} .cal2__info {
+      flex: 1; display: flex; flex-direction: column; gap: 4px; overflow: hidden;
+      color: #000000; justify-content: flex-start;
+    }
+    .section-{{ section.id }} .cal2__type-badge {
+      display: inline-block; background: rgba(255,255,255,0.95);
+      padding: 4px 12px; border-radius: 4px; font-size: 10px;
+      font-weight: 700; text-transform: uppercase; align-self: flex-start;
+      color: #000000;
+    }
+    .section-{{ section.id }} .cal2__title {
+      margin: 0; font-size: 20px; font-weight: 800; line-height: 1.15; color: #000000;
+    }
+    .section-{{ section.id }} .cal2__desc {
+      margin: 0; font-size: 13px; line-height: 1.4; color: #000000; opacity: 0.85;
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .section-{{ section.id }} .cal2__cta {
+      margin-top: auto; font-size: 14px; font-weight: 800;
+      color: #000000; text-decoration: none;
+    }
+    .section-{{ section.id }} .cal2__cta:hover { text-decoration: underline; }
+
+    /* Text Clipping */
+    .section-{{ section.id }} .two-lines {
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .section-{{ section.id }} .three-lines {
+      display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+    }
+
+    /* Mobile: Vertical Layout */
+    @media (max-width: 749px) {
+      .section-{{ section.id }} .cal2__header {
+        flex-direction: column; align-items: flex-start; gap: 4px;
+      }
+      .section-{{ section.id }} .cal2__view-all--desktop { display: none; }
+      .section-{{ section.id }} .cal2__view-all--mobile { display: inline-block; }
+
+      .section-{{ section.id }} .cal2__slider-wrapper { padding: 0; }
+      .section-{{ section.id }} .cal2__nav { display: none; }
+
+      .section-{{ section.id }} .cal2__slider {
+        flex-direction: column; overflow-x: visible; overflow-y: visible;
+        padding: 8px 0; margin: 0;
+      }
+
+      .section-{{ section.id }} .cal2__card {
+        flex: none; width: 100%; flex-direction: row;
+      }
+
+      /* Show only first 3 cards on mobile */
+      .section-{{ section.id }} .cal2__card:nth-child(n+4) {
+        display: none;
+      }
+
+      /* Mobile: Show bottom view-all link */
+      .section-{{ section.id }} .cal2__view-all--bottom {
+        display: block;
+        text-align: center;
+        padding: 16px;
+        font-size: 14px;
+        font-weight: 700;
+        color: #000;
+        text-decoration: none;
+      }
+      .section-{{ section.id }} .cal2__view-all--bottom:hover {
+        text-decoration: underline;
+      }
+    }
+
+    /* Desktop: Hide bottom view-all link */
+    @media (min-width: 750px) {
+      .section-{{ section.id }} .cal2__view-all--bottom {
+        display: none;
+      }
+    }
+
+    /* Popup Overlay */
+    .cal2__popup-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.6);
+      display: none; align-items: center; justify-content: center;
+      z-index: 9999; padding: 20px;
+    }
+    .cal2__popup-overlay.active { display: flex; }
+
+    .cal2__popup {
+      background: #fff; border-radius: 16px; max-width: 480px; width: 100%;
+      max-height: 90vh; overflow-y: auto; position: relative;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+      animation: popupIn 0.3s ease;
+      color: #000000;
+    }
+    @keyframes popupIn {
+      from { opacity: 0; transform: scale(0.95) translateY(20px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .cal2__popup-close {
+      position: absolute; top: 12px; right: 12px;
+      width: 36px; height: 36px; border: none; background: #f0f0f0;
+      border-radius: 50%; font-size: 24px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: background 0.2s; color: #000000;
+    }
+    .cal2__popup-close:hover { background: #e0e0e0; }
+
+    .cal2__popup-content { padding: 24px; }
+
+    .cal2__popup-header { margin-bottom: 16px; }
+    .cal2__popup-type {
+      display: inline-block; background: #FF90BC; color: #000000;
+      padding: 4px 12px; border-radius: 4px; font-size: 12px;
+      font-weight: 700; text-transform: uppercase; margin-bottom: 8px;
+    }
+    .cal2__popup-title { margin: 0; font-size: 22px; font-weight: 800; line-height: 1.3; color: #000000; }
+
+    .cal2__popup-details { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
+    .cal2__popup-row { font-size: 14px; color: #000000; }
+    .cal2__popup-row strong { margin-right: 8px; }
+
+    .cal2__popup-desc-container {
+      background: #f8f8f8; padding: 16px; border-radius: 8px; margin-bottom: 20px;
+    }
+    .cal2__popup-desc { margin: 0; font-size: 14px; line-height: 1.6; color: #000000; }
+
+    .cal2__popup-actions { display: flex; gap: 12px; flex-wrap: wrap; }
+    .cal2__popup-btn {
+      flex: 1; min-width: 140px; padding: 12px 20px; border-radius: 8px;
+      font-size: 14px; font-weight: 700; text-align: center;
+      text-decoration: none; cursor: pointer; border: none;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .cal2__popup-btn:hover { transform: translateY(-2px); }
+    .cal2__popup-btn--primary {
+      background: #000000; color: #fff;
+    }
+    .cal2__popup-btn--calendar {
+      background: #f0f0f0; color: #000000;
+    }
+    .cal2__popup-btn--primary:empty { display: none; }
+  </style>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      const section = document.querySelector('.section-{{ section.id }}');
+      if (!section) return;
+
+      const slider = section.querySelector('.cal2__slider');
+      const prevBtn = section.querySelector('.cal2__nav--prev');
+      const nextBtn = section.querySelector('.cal2__nav--next');
+      const overlay = document.getElementById('cal2-popup-overlay');
+
+      // Slider Navigation
+      if (prevBtn && nextBtn && slider) {
+        const scrollAmount = 360;
+        prevBtn.addEventListener('click', () => slider.scrollBy({ left: -scrollAmount, behavior: 'smooth' }));
+        nextBtn.addEventListener('click', () => slider.scrollBy({ left: scrollAmount, behavior: 'smooth' }));
+
+        // Sort cards by start_date
+        const cards = Array.from(slider.querySelectorAll('.cal2__card'));
+        cards.sort((a, b) => {
+          const dateA = new Date(a.dataset.start);
+          const dateB = new Date(b.dataset.start);
+          return dateA - dateB;
+        });
+        cards.forEach((card) => slider.appendChild(card));
+
+        // Reset scroll to start
+        slider.scrollLeft = 0;
+      }
+
+      // Popup Logic
+      const cards = section.querySelectorAll('.cal2__card[data-popup-trigger]');
+
+      cards.forEach((card) => {
+        card.addEventListener('click', function (e) {
+          if (e.target.classList.contains('cal2__cta')) return;
+
+          const data = {
+            title: card.dataset.title,
+            type: card.dataset.type,
+            start: card.dataset.start,
+            end: card.dataset.end,
+            hour: card.dataset.hour,
+            desc: card.dataset.desc,
+            locations: card.dataset.locations,
+            btnText: card.dataset.btnText,
+            btnLink: card.dataset.btnLink,
+          };
+
+          openPopup(data);
+        });
+      });
+
+      function openPopup(data) {
+        const months = [
+          'Enero',
+          'Febrero',
+          'Marzo',
+          'Abril',
+          'Mayo',
+          'Junio',
+          'Julio',
+          'Agosto',
+          'Septiembre',
+          'Octubre',
+          'Noviembre',
+          'Diciembre',
+        ];
+
+        const startDate = new Date(data.start + 'T00:00:00');
+        const endDate = new Date(data.end + 'T00:00:00');
+
+        let dateStr = `${startDate.getDate()} de ${months[startDate.getMonth()]} ${startDate.getFullYear()}`;
+        if (data.start !== data.end) {
+          dateStr += ` - ${endDate.getDate()} de ${months[endDate.getMonth()]} ${endDate.getFullYear()}`;
+        }
+
+        overlay.querySelector('.cal2__popup-type').textContent = data.type;
+        overlay.querySelector('.cal2__popup-title').textContent = data.title;
+        overlay.querySelector('.cal2__popup-date').textContent = dateStr;
+
+        const hourRow = overlay.querySelector('.cal2__popup-hour-row');
+        if (data.hour) {
+          hourRow.style.display = 'block';
+          overlay.querySelector('.cal2__popup-hour').textContent = data.hour;
+        } else {
+          hourRow.style.display = 'none';
+        }
+
+        const locRow = overlay.querySelector('.cal2__popup-locations-row');
+        const locContainer = overlay.querySelector('.cal2__popup-locations');
+        if (data.locations) {
+          locRow.style.display = 'block';
+          // Convert pipe-separated locations to bullet list
+          const locs = data.locations
+            .split('|')
+            .map((l) => l.trim())
+            .filter((l) => l);
+          if (locs.length > 1) {
+            locContainer.innerHTML =
+              '<ul style="margin:4px 0 0 0;padding-left:20px;">' +
+              locs.map((l) => '<li style="margin:2px 0;">' + l + '</li>').join('') +
+              '</ul>';
+          } else {
+            locContainer.textContent = data.locations;
+          }
+        } else {
+          locRow.style.display = 'none';
+        }
+
+        overlay.querySelector('.cal2__popup-desc').textContent = data.desc;
+
+        const primaryBtn = overlay.querySelector('.cal2__popup-btn--primary');
+        if (data.btnText && data.btnLink) {
+          primaryBtn.textContent = data.btnText;
+          primaryBtn.href = data.btnLink;
+          primaryBtn.style.display = 'block';
+        } else {
+          primaryBtn.style.display = 'none';
+        }
+
+        // Calendar Button - Use Google Calendar for mobile, ICS for desktop
+        const calBtn = overlay.querySelector('.cal2__popup-btn--calendar');
+        calBtn.onclick = function () {
+          const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+          if (isMobile) {
+            // Google Calendar URL for mobile
+            const gcalUrl = generateGoogleCalendarUrl(data);
+            window.open(gcalUrl, '_blank');
+          } else {
+            const icsContent = generateICS(data);
+            downloadICS(icsContent, data.title);
+          }
+        };
+
+        overlay.classList.add('active');
+        document.body.style.overflow = 'hidden';
+      }
+
+      function closePopup() {
+        overlay.classList.remove('active');
+        document.body.style.overflow = '';
+      }
+
+      overlay.querySelector('.cal2__popup-close').addEventListener('click', closePopup);
+      overlay.addEventListener('click', function (e) {
+        if (e.target === overlay) closePopup();
+      });
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && overlay.classList.contains('active')) closePopup();
+      });
+
+      // Generate Google Calendar URL for mobile
+      function generateGoogleCalendarUrl(data) {
+        const formatGcalDate = (dateStr) => dateStr.replace(/-/g, '');
+        const startDate = formatGcalDate(data.start);
+        const endDateAdj = new Date(data.end + 'T00:00:00');
+        endDateAdj.setDate(endDateAdj.getDate() + 1);
+        const endDate = formatGcalDate(endDateAdj.toISOString().split('T')[0]);
+
+        const details = encodeURIComponent(data.desc + (data.hour ? ' | Hora: ' + data.hour : ''));
+        const location = encodeURIComponent(data.locations || '');
+        const title = encodeURIComponent(data.title);
+
+        return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${startDate}/${endDate}&details=${details}&location=${location}`;
+      }
+
+      // Generate ICS file for calendar
+      function generateICS(data) {
+        const formatDate = (dateStr) => dateStr.replace(/-/g, '') + 'T100000';
+        const endDateAdj = new Date(data.end + 'T00:00:00');
+        endDateAdj.setDate(endDateAdj.getDate() + 1);
+        const endStr = endDateAdj.toISOString().split('T')[0].replace(/-/g, '') + 'T180000';
+
+        return `BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//El Peluquero EC//Calendario//ES
+BEGIN:VEVENT
+DTSTART:${formatDate(data.start)}
+DTEND:${endStr}
+SUMMARY:${data.title}
+DESCRIPTION:${
+          data.desc
+        }${data.hour ? ' | Hora: ' + data.hour : ''}${data.locations ? ' | Ubicación: ' + data.locations : ''}
+LOCATION:${data.locations || ''}
+END:VEVENT
+END:VCALENDAR`;
+      }
+
+      function downloadICS(content, title) {
+        const blob = new Blob([content], { type: 'text/calendar;charset=utf-8' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = title.replace(/[^a-zA-Z0-9]/g, '_') + '.ics';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      }
+    });
+  </script>
+{%- endif -%}
+
+{% schema %}
+{
+  "name": "2SephiCalendar (Eventos)",
+  "settings": [
+    {
+      "type": "header",
+      "content": "Textos"
+    },
+    {
+      "type": "text",
+      "id": "heading",
+      "label": "Título de la Sección",
+      "default": "Calendario Peluquero"
+    },
+    {
+      "type": "text",
+      "id": "subheading",
+      "label": "Subtítulo (Opcional)"
+    },
+    {
+      "type": "header",
+      "content": "Espaciados"
+    },
+    {
+      "type": "range",
+      "id": "gap",
+      "label": "Espacio entre tarjetas",
+      "min": 8,
+      "max": 32,
+      "step": 1,
+      "default": 16
+    },
+    {
+      "type": "range",
+      "id": "edge",
+      "label": "Padding lateral",
+      "min": 0,
+      "max": 40,
+      "step": 1,
+      "default": 16
+    },
+    {
+      "type": "range",
+      "id": "vpad",
+      "label": "Padding vertical",
+      "min": 0,
+      "max": 60,
+      "step": 4,
+      "default": 24
+    },
+    {
+      "type": "url",
+      "id": "collection_url",
+      "label": "URL página calendario completo",
+      "info": "Link para 'Ver todas las actividades' en móvil"
+    }
+  ],
+  "presets": [
+    {
+      "name": "2SephiCalendar (Eventos)"
+    }
+  ]
+}
+{% endschema %}

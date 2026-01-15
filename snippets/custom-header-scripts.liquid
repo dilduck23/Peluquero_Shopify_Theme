@@ -1,0 +1,396 @@
+{% comment %} Archivo: snippets/custom-header-scripts.liquid {% endcomment %}
+
+<script>
+  /* ====== 1. TOP ANNOUNCE BAR: Altura dinámica + cerrar persistente ====== */
+ (function initTopbar(){
+    const bar = document.getElementById('AnnounceBar');
+    if (!bar) return;
+
+    function setTopbarHeight(h){
+      document.documentElement.style.setProperty('--topbar-h', (h || 0) + 'px');
+      const main = document.querySelector('#MainContent');
+      if (main) main.style.scrollMarginTop = (h || 0) + 'px';
+    }
+
+    function recompute(){
+      if (bar.hasAttribute('hidden') || bar.style.display === 'none') {
+        setTopbarHeight(0);
+        return;
+      }
+      const isMobile = window.matchMedia('(max-width: 990px)').matches;
+      const h = isMobile ? bar.offsetHeight : 0;
+      setTopbarHeight(h);
+    }
+
+    window.addEventListener('load',  recompute);
+    window.addEventListener('resize', recompute);
+    setTimeout(recompute, 200);
+  })();
+  
+  /* ====== 2. INICIALIZACIÓN GENERAL CUANDO EL DOM ESTÁ LISTO ====== */
+  document.addEventListener('DOMContentLoaded', function () {
+
+    // --- A. Desktop: Abrir/Cerrar MegaMenu al hover ---
+    const menuItems = document.querySelectorAll('#MegaHeaderAveda .header-mega__nav-item');
+    menuItems.forEach(item => {
+      const dd = item.querySelector('.header-mega__dropdown');
+      if (!dd) return;
+      item.addEventListener('mouseenter', () => item.classList.add('is-open'));
+      item.addEventListener('mouseleave', () => item.classList.remove('is-open'));
+    });
+
+    // --- B. Altura dinámica del header móvil (para evitar saltos) ---
+    const mobileHeader = document.querySelector('.mobile-header');
+    const setMobileHeaderHeight = () => {
+      const h = mobileHeader ? mobileHeader.offsetHeight : 0;
+      document.documentElement.style.setProperty('--mheader-h', h + 'px');
+    };
+    setMobileHeaderHeight();
+    window.addEventListener('resize', setMobileHeaderHeight);
+    window.addEventListener('load', setMobileHeaderHeight);
+    setTimeout(setMobileHeaderHeight, 300);
+
+    // --- C. Búsqueda de Escritorio (Drawer Superior) ---
+    const searchDrawer = document.getElementById('SearchDrawer');
+    const openSearchButton = document.getElementById('SearchIconButton');
+    const closeSearchButton = document.getElementById('SearchCloseButton');
+    const searchInputDesktop = document.getElementById('SearchInput');
+
+    if (searchDrawer && openSearchButton && closeSearchButton) {
+      const openSearch = () => {
+        searchDrawer.classList.add('is-visible');
+        document.body.classList.add('search-is-open');
+        setTimeout(() => searchInputDesktop?.focus(), 300);
+      };
+      const closeSearch = () => {
+        searchDrawer.classList.remove('is-visible');
+        document.body.classList.remove('search-is-open');
+      };
+      openSearchButton.addEventListener('click', openSearch);
+      closeSearchButton.addEventListener('click', closeSearch);
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && searchDrawer.classList.contains('is-visible')) closeSearch();
+      });
+    }
+
+    // --- D. Menú Lateral Móvil (Toggle) ---
+    const toggleButtons = document.querySelectorAll('[data-mobile-nav-toggle]');
+    toggleButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.body.classList.toggle('mobile-nav-is-open');
+      });
+    });
+
+    // --- E. Acordeón de Submenús Móviles ---
+    const submenuToggles = document.querySelectorAll('[data-submenu-toggle]');
+    submenuToggles.forEach(toggle => {
+      toggle.addEventListener('click', (e) => {
+        e.preventDefault();
+        const parentDiv = e.currentTarget.parentElement;
+        const submenu = parentDiv.nextElementSibling;
+        toggle.classList.toggle('is-active');
+        if (submenu) submenu.style.display = submenu.style.display === 'block' ? 'none' : 'block';
+      });
+    });
+
+    // --- F. Lógica de Header Pegajoso (Sticky Complex Logic) ---
+    (function(){
+      const header = document.getElementById('MegaHeaderAveda');
+      const spacer = document.getElementById('HeaderSpacer');
+      const bar    = document.getElementById('AnnounceBar');
+      if (!header || !spacer) return;
+
+      let headerTop = 0;
+      let headerH   = 0;
+      let barH      = 0;
+      let isFixed   = false;
+
+      function isBarVisible(){
+        if (!bar) return false;
+        if (bar.hasAttribute('hidden') || bar.style.display === 'none') return false;
+        return true;
+      }
+
+      function measure(){
+        header.classList.remove('is-fixed','is-show');
+        if (bar) bar.classList.remove('is-fixed','is-show');
+        spacer.style.height = '0px';
+        header.style.top = '';
+
+        headerTop = header.offsetTop;
+        headerH   = header.offsetHeight;
+        barH      = isBarVisible() ? bar.offsetHeight : 0;
+      }
+
+      function pin(){
+        const enter = (el)=>{ requestAnimationFrame(()=> el.classList.add('is-enter')); };
+        if (bar && isBarVisible()){
+          bar.classList.add('is-fixed');
+          barH = bar.offsetHeight;
+          enter(bar);
+        } else {
+          barH = 0;
+        }
+        header.classList.add('is-fixed');
+        header.style.top = barH + 'px';
+        spacer.style.height = (headerH + barH) + 'px';
+        enter(header);
+        isFixed = true;
+      }
+
+      function unpin(){
+        header.classList.remove('is-enter');
+        if (bar) bar.classList.remove('is-enter');
+        requestAnimationFrame(()=>{
+          header.classList.remove('is-fixed');
+          if (bar) bar.classList.remove('is-fixed');
+          header.style.top = '';
+          spacer.style.height = '0px';
+        });
+        isFixed = false;
+      }
+
+      function onScroll(){
+        if (window.innerWidth < 991){
+          if (isFixed) unpin();
+          return;
+        }
+        const stickPoint = headerTop + headerH;
+        const shouldFix  = window.scrollY >= stickPoint;
+        if (shouldFix && !isFixed) pin();
+        else if (!shouldFix && isFixed) unpin();
+      }
+
+      function recalc(){ measure(); onScroll(); }
+      window.addEventListener('scroll', onScroll, { passive: true });
+      window.addEventListener('resize', recalc);
+      window.addEventListener('load', recalc);
+      setTimeout(recalc, 300);
+    })();
+
+    // --- G. Búsqueda Predictiva Móvil ---
+    const searchOverlay   = document.getElementById('MobileSearchOverlay');
+    const openSearchBtn   = document.querySelector('[data-mobile-search-open]');
+    const closeSearchBtn  = document.querySelector('[data-mobile-search-close]');
+    const searchInputMob  = document.getElementById('MobileSearchInput');
+    const resultsContainer= document.getElementById('MobileSearchResults');
+    const loader          = document.getElementById('MobileSearchLoader');
+    const footerContainer = document.getElementById('MobileSearchFooter');
+
+    if (searchOverlay && openSearchBtn && closeSearchBtn && searchInputMob && resultsContainer && loader && footerContainer) {
+      const openSearchMob = () => {
+        searchOverlay.classList.add('is-open');
+        document.body.classList.add('mobile-search-is-open');
+        setTimeout(() => searchInputMob.focus(), 100);
+      };
+      const closeSearchMob = () => {
+        searchOverlay.classList.remove('is-open');
+        document.body.classList.remove('mobile-search-is-open');
+        searchInputMob.value = '';
+        resultsContainer.innerHTML = '';
+        footerContainer.innerHTML = '';
+        footerContainer.style.display = 'none';
+      };
+      openSearchBtn.addEventListener('click', openSearchMob);
+      closeSearchBtn.addEventListener('click', closeSearchMob);
+
+      const renderSearchResults = (data, query) => {
+        resultsContainer.innerHTML = '';
+        footerContainer.innerHTML = '';
+        footerContainer.style.display = 'none';
+
+        const products = data.resources?.results?.products || [];
+        if (products.length === 0) {
+          resultsContainer.innerHTML = '<p class="mobile-search__no-results">No se encontraron resultados.</p>';
+          return;
+        }
+
+        const resultsList = document.createElement('ul');
+        resultsList.className = 'mobile-search__results-list';
+
+        products.forEach(product => {
+          const listItem = document.createElement('li');
+          listItem.className = 'mobile-search__result-item';
+          const currencyCode = '{{ cart.currency.iso_code | default: shop.currency }}';
+          const moneyFormat  = {{ shop.money_format | json }};
+          const toCents = (p) => {
+            const n = Number(p);
+            if (!Number.isFinite(n)) return 0;
+            return Number.isInteger(n) ? n : Math.round(n * 100);
+          };
+          const raw   = product.price ?? product.price_min ?? 0;
+          const cents = toCents(raw);
+          const formattedPrice = (window.Shopify && typeof Shopify.formatMoney === 'function')
+            ? Shopify.formatMoney(cents, moneyFormat)
+            : new Intl.NumberFormat(document.documentElement.lang, { style: 'currency', currency: currencyCode }).format(cents / 100);
+
+          listItem.innerHTML = `
+            <a href="${product.url}">
+              <img src="${product.image}" alt="${product.title}" class="mobile-search__result-image">
+              <div>
+                <p class="mobile-search__result-title">${product.title}</p>
+                <p class="mobile-search__result-price">${formattedPrice}</p>
+              </div>
+            </a>`;
+          resultsList.appendChild(listItem);
+        });
+
+        resultsContainer.appendChild(resultsList);
+        const viewAllLink = document.createElement('a');
+        viewAllLink.href = `/search?q=${encodeURIComponent(query)}&type=product`;
+        viewAllLink.className = 'mobile-search__view-all';
+        viewAllLink.textContent = 'Ver Todos los Resultados';
+        footerContainer.appendChild(viewAllLink);
+        footerContainer.style.display = 'block';
+      };
+
+      let debounceTimer;
+      searchInputMob.addEventListener('input', () => {
+        clearTimeout(debounceTimer);
+        const query = searchInputMob.value.trim();
+        if (query.length < 2) {
+          resultsContainer.innerHTML = '';
+          footerContainer.innerHTML = '';
+          footerContainer.style.display = 'none';
+          return;
+        }
+        loader.style.display = 'block';
+        debounceTimer = setTimeout(() => {
+          const url = `/search/suggest.json?q=${encodeURIComponent(query)}&resources[type]=product&resources[limit]=5&resources[options][unavailable_products]=hide`;
+          fetch(url)
+            .then(r => { if (!r.ok) throw new Error('Network'); return r.json(); })
+            .then(data => renderSearchResults(data, query))
+            .catch(() => { resultsContainer.innerHTML = '<p class="mobile-search__no-results">Ocurrió un error al buscar.</p>'; })
+            .finally(() => { loader.style.display = 'none'; });
+        }, 300);
+      });
+    }
+
+    /* ========================================================= */
+    /* === H. GESTIÓN GLOBAL DEL CARRITO (POPUP DRAWER) === */
+    /* ========================================================= */
+    
+    // 1. Elementos del DOM
+    const drawer = document.getElementById('GlobalCartDrawer');
+    const overlay = document.querySelector('.js-cart-overlay');
+    
+    // 2. Funciones de Apertura/Cierre
+    function openDrawer() {
+      drawer.classList.add('is-open');
+      overlay.classList.add('is-open');
+      document.body.style.overflow = 'hidden'; // Bloquea scroll del fondo
+    }
+
+    function closeDrawer() {
+      drawer.classList.remove('is-open');
+      overlay.classList.remove('is-open');
+      document.body.style.overflow = '';
+    }
+
+    // 3. Event listeners de cierre (Botón X y click afuera)
+    document.querySelectorAll('.js-close-cart, .js-cart-overlay').forEach(el => {
+      el.addEventListener('click', closeDrawer);
+    });
+
+    // 4. Event listener de apertura (Iconos en el Header con clase .js-open-cart-drawer)
+    document.querySelectorAll('.js-open-cart-drawer').forEach(icon => {
+      icon.addEventListener('click', (e) => {
+        e.preventDefault();
+        window.refreshAndOpenCart();
+      });
+    });
+
+    // 5. Formateador de dinero (USD Ecuador)
+    function formatMoney(cents) {
+      return new Intl.NumberFormat('es-EC', { style: 'currency', currency: 'USD' }).format(cents / 100);
+    }
+
+    // 6. FUNCIÓN MAESTRA (GLOBAL) - Actualiza datos y abre
+    window.refreshAndOpenCart = function() {
+      fetch('/cart.js')
+        .then(res => res.json())
+        .then(cart => {
+          // A. Actualizar burbujas rojas (contadores)
+          document.querySelectorAll('.cart-count-bubble, .mobile-header__cart-count, #DrawerCount').forEach(el => {
+            el.textContent = cart.item_count;
+            el.style.display = cart.item_count > 0 ? 'flex' : 'none';
+            if(el.id === 'DrawerCount') el.style.display = 'inline'; // Excepción para título
+          });
+
+          // B. Actualizar Subtotal
+          const subtotalEl = document.getElementById('DrawerTotal');
+          if(subtotalEl) subtotalEl.innerHTML = formatMoney(cart.total_price);
+
+          // C. Renderizar HTML de productos
+          const body = document.getElementById('DrawerBody');
+          let html = '';
+          
+          if (cart.items.length === 0) {
+            html = '<p style="text-align:center; margin-top:50px; font-size:16px;">Tu carrito está vacío.</p>';
+            const footer = document.getElementById('DrawerFooter');
+            if(footer) footer.style.display = 'none';
+          } else {
+            const footer = document.getElementById('DrawerFooter');
+            if(footer) footer.style.display = 'block';
+            
+            cart.items.forEach(item => {
+              html += `
+                <div class="cart-item">
+                  <img src="${item.image}" alt="${item.title}">
+                  <div class="cart-item__info">
+                    <p class="cart-item__title">${item.product_title}</p>
+                    <div class="cart-item__price">${formatMoney(item.final_line_price)}</div>
+                    <div class="cart-item__controls">
+                      <div class="cart-item__qty">
+                        <button onclick="changeQty('${item.key}', ${item.quantity - 1})">-</button>
+                        <span>${item.quantity}</span>
+                        <button onclick="changeQty('${item.key}', ${item.quantity + 1})">+</button>
+                      </div>
+                      <button class="cart-item__remove" onclick="changeQty('${item.key}', 0)">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              `;
+            });
+          }
+          if(body) body.innerHTML = html;
+
+          // D. Abrir Drawer
+          openDrawer();
+        })
+        .catch(e => console.error('Error actualizando carrito:', e));
+    };
+
+    // 7. Helper global para botones +/- dentro del carrito
+    window.changeQty = function(key, qty) {
+      fetch('/cart/change.js', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ id: key, quantity: qty })
+      }).then(() => window.refreshAndOpenCart());
+    };
+
+    // 8. Listener Global para Formularios "Agregar al Carrito"
+    // Esto captura CUALQUIER formulario de producto en la tienda
+    document.addEventListener('submit', async (event) => {
+      const form = event.target;
+      if (form.matches('form[action*="/cart/add"]')) {
+        event.preventDefault();
+        try {
+          const btn = form.querySelector('[type="submit"]');
+          if(btn) btn.classList.add('loading');
+          
+          await fetch('/cart/add.js', { method: 'POST', body: new FormData(form) });
+          
+          // Magia: actualiza y abre el drawer automáticamente
+          window.refreshAndOpenCart();
+          
+          if(btn) btn.classList.remove('loading');
+        } catch (e) { console.error('Error al agregar al carrito:', e); }
+      }
+    });
+
+  });
+</script>

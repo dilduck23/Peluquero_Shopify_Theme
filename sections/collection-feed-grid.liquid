@@ -1,0 +1,324 @@
+{% comment %}
+  Collection / Articles Feed Grid (flex)
+  - Desktop: 4 columnas (cards con info)
+  - Mobile: 3 columnas SOLO imagen (look IG)
+  - Soporta: Productos por Colección / Artículos por Blog
+  - Filtro por etiquetas (any/all)
+{% endcomment %}
+
+{%- assign mode = section.settings.content_type | default: 'articles' -%}
+{%- assign max_items = section.settings.limit | default: 20 -%}
+
+{%- comment %} Normaliza tags del filtro {% endcomment -%}
+{%- assign tags_input = section.settings.tags | downcase | strip -%}
+{%- assign filter_tags = tags_input | split: ',' -%}
+{%- assign tag_mode = section.settings.tag_mode | default: 'any' -%}
+
+<section class="cf-grid section-{{ section.id }}">
+  <div class="cf-grid__wrap">
+
+    {% if section.settings.title != blank %}
+      <h2 class="cf-grid__title">{{ section.settings.title }}</h2>
+    {% endif %}
+
+    {%- if mode == 'products' -%}
+      {%- assign col = section.settings.collection -%}
+      {%- if col == blank -%}
+        {% if request.design_mode %}
+          <div class="cf-grid__empty">Selecciona una <strong>colección de productos</strong> o cambia a “Artículos”.</div>
+        {% endif %}
+      {%- else -%}
+        <div class="cf-grid__grid">
+          {%- assign shown = 0 -%}
+          {%- for product in col.products -%}
+
+            {%- comment %} Filtro por etiquetas (producto) — corregido {% endcomment -%}
+            {%- assign passes = true -%}
+            {%- if tags_input != '' -%}
+              {%- assign passes = false -%}
+              {%- assign prod_tags_join = product.tags | join: ',' | downcase -%}
+
+              {%- if tag_mode == 'any' -%}
+                {%- for t in filter_tags -%}
+                  {%- assign t_norm = t | strip -%}
+                  {%- if t_norm != '' and prod_tags_join contains t_norm -%}
+                    {%- assign passes = true -%}{% break %}
+                  {%- endif -%}
+                {%- endfor -%}
+              {%- else -%} {# all #}
+                {%- assign all_ok = true -%}
+                {%- for t in filter_tags -%}
+                  {%- assign t_norm = t | strip -%}
+                  {%- if t_norm != '' -%}
+                    {%- unless prod_tags_join contains t_norm -%}
+                      {%- assign all_ok = false -%}{% break %}
+                    {%- endunless -%}
+                  {%- endif -%}
+                {%- endfor -%}
+                {%- assign passes = all_ok -%}
+              {%- endif -%}
+            {%- endif -%}
+
+            {%- if passes -%}
+              <article class="cf-card">
+                <a class="cf-card__link" href="{{ product.url }}" aria-label="{{ product.title | escape }}">
+                  <div class="cf-card__media">
+                    {%- assign img = product.featured_image -%}
+                    {% if img %}
+                      {{ img
+                        | image_url: width: 800
+                        | image_tag:
+                            loading: 'lazy',
+                            widths: '320,480,640,800',
+                            class: 'cf-card__img',
+                            alt: product.title | escape
+                      }}
+                    {% else %}
+                      <div class="cf-card__ph"></div>
+                    {% endif %}
+                  </div>
+
+                  <div class="cf-card__info">
+                    <h3 class="cf-card__title one-line">{{ product.title }}</h3>
+                    {%- assign price = product.price | money -%}
+                    {%- assign compare = product.compare_at_price -%}
+                    {% if compare > product.price %}
+                      <div class="cf-card__price">
+                        <span class="cf-card__price--now">{{ price }}</span>
+                        <span class="cf-card__price--was">{{ compare | money }}</span>
+                      </div>
+                    {% else %}
+                      <div class="cf-card__price">{{ price }}</div>
+                    {% endif %}
+                  </div>
+                </a>
+              </article>
+
+              {%- assign shown = shown | plus: 1 -%}
+              {%- if shown >= max_items -%}{% break %}{%- endif -%}
+            {%- endif -%}
+
+          {%- endfor -%}
+        </div>
+      {%- endif -%}
+
+    {%- else -%} 
+      {%- assign blog_obj = section.settings.blog -%}
+      {%- if blog_obj == blank -%}
+        {% if request.design_mode %}
+          <div class="cf-grid__empty">Selecciona un <strong>blog</strong> (por ejemplo, “Eventos”) o cambia a “Productos”.</div>
+        {% endif %}
+      {%- else -%}
+        <div class="cf-grid__grid">
+          {%- assign shown = 0 -%}
+          {%- for article in blog_obj.articles -%}
+
+            {%- comment %} Filtro por etiquetas (artículo) — corregido {% endcomment -%}
+            {%- assign passes = true -%}
+            {%- if tags_input != '' -%}
+              {%- assign passes = false -%}
+              {%- assign art_tags_join = article.tags | join: ',' | downcase -%}
+
+              {%- if tag_mode == 'any' -%}
+                {%- for t in filter_tags -%}
+                  {%- assign t_norm = t | strip -%}
+                  {%- if t_norm != '' and art_tags_join contains t_norm -%}
+                    {%- assign passes = true -%}{% break %}
+                  {%- endif -%}
+                {%- endfor -%}
+              {%- else -%} {# all #}
+                {%- assign all_ok = true -%}
+                {%- for t in filter_tags -%}
+                  {%- assign t_norm = t | strip -%}
+                  {%- if t_norm != '' -%}
+                    {%- unless art_tags_join contains t_norm -%}
+                      {%- assign all_ok = false -%}{% break %}
+                    {%- endunless -%}
+                  {%- endif -%}
+                {%- endfor -%}
+                {%- assign passes = all_ok -%}
+              {%- endif -%}
+            {%- endif -%}
+
+            {%- if passes -%}
+              <article class="cf-card">
+                <a class="cf-card__link" href="{{ article.url }}" aria-label="{{ article.title | escape }}">
+                  <div class="cf-card__media">
+                    {%- if article.image -%}
+                      {{ article.image
+                        | image_url: width: 800
+                        | image_tag:
+                            loading: 'lazy',
+                            widths: '320,480,640,800',
+                            class: 'cf-card__img',
+                            alt: article.title | escape
+                      }}
+                    {%- else -%}
+                      <div class="cf-card__ph"></div>
+                    {%- endif -%}
+                  </div>
+
+                  <div class="cf-card__info">
+                    <h3 class="cf-card__title one-line">{{ article.title }}</h3>
+                    <div class="cf-card__meta">
+                      <time datetime="{{ article.published_at | date: '%Y-%m-%d' }}">
+                        {{ article.published_at | date: "%d %b %Y" }}
+                      </time>
+                      {%- if article.tags.size > 0 -%}
+                        <span class="cf-card__tags">• {{ article.tags | join: ', ' }}</span>
+                      {%- endif -%}
+                    </div>
+                    {%- if article.excerpt != blank -%}
+                      <p class="cf-card__excerpt two-lines">{{ article.excerpt | strip_html }}</p>
+                    {%- endif -%}
+                  </div>
+                </a>
+              </article>
+
+              {%- assign shown = shown | plus: 1 -%}
+              {%- if shown >= max_items -%}{% break %}{%- endif -%}
+            {%- endif -%}
+
+          {%- endfor -%}
+        </div>
+      {%- endif -%}
+    {%- endif -%}
+
+  </div>
+</section>
+
+<style>
+/* ===== Vars & base ===== */
+.section-{{ section.id }}{
+  --edge: clamp(16px, 5vw, 155px);
+  --gap: 16px;
+  --radius: 12px;
+  font-family: 'Poppins', system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+}
+.section-{{ section.id }} .cf-grid__wrap{
+  padding: 28px var(--edge);
+  max-width: 1600px;
+  margin: 0 auto;
+}
+.section-{{ section.id }} .cf-grid__title{
+  margin: 0 0 14px;
+  font-weight: 800;
+  font-size: clamp(20px, 3vw, 28px);
+}
+.section-{{ section.id }} .cf-grid__empty{
+  padding: 12px 14px;
+  background:#fff8d8; border:1px solid #ffe7a3; color:#735c00; border-radius:10px;
+}
+
+/* ===== Grid ===== */
+.section-{{ section.id }} .cf-grid__grid{
+  display: grid;
+  gap: var(--gap);
+  grid-template-columns: repeat(3, 1fr); /* mobile: 3 col IG */
+}
+
+/* Desktop 4 col */
+@media (min-width: 990px){
+  .section-{{ section.id }} .cf-grid__grid{
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+/* ===== Card ===== */
+.section-{{ section.id }} .cf-card{
+  background:#fff;
+  border-radius: var(--radius);
+  overflow: hidden;
+  box-shadow: 0 4px 12px rgba(0,0,0,.06);
+  transition: transform .18s ease, box-shadow .18s ease;
+}
+.section-{{ section.id }} .cf-card:hover{
+  transform: translateY(-2px);
+  box-shadow: 0 8px 18px rgba(0,0,0,.10);
+}
+.section-{{ section.id }} .cf-card__link{ display:block; color:inherit; text-decoration:none; }
+
+/* Media 1:1 siempre */
+.section-{{ section.id }} .cf-card__media{
+  position: relative; width: 100%;
+  aspect-ratio: 1 / 1;
+  background:#f4f4f4;
+}
+@supports not (aspect-ratio: 1 / 1){
+  .section-{{ section.id }} .cf-card__media::before{
+    content:""; display:block; padding-top:100%;
+  }
+}
+.section-{{ section.id }} .cf-card__img{
+  position:absolute; inset:0; width:100%; height:100%;
+  object-fit: cover; display:block;
+}
+.section-{{ section.id }} .cf-card__ph{ width:100%; height:100%; background:#eee; }
+
+/* Info (desktop visible, mobile oculto para modo IG) */
+.section-{{ section.id }} .cf-card__info{
+  padding: 12px 12px 14px;
+}
+.section-{{ section.id }} .cf-card__title{
+  margin:0 0 6px; font-weight:700; font-size:14px; line-height:1.25;
+}
+.section-{{ section.id }} .cf-card__price{
+  font-size:13px; font-weight:700;
+}
+.section-{{ section.id }} .cf-card__price--was{
+  margin-left:8px; text-decoration:line-through; opacity:.6; font-weight:600;
+}
+.section-{{ section.id }} .cf-card__meta{ font-size:12px; opacity:.8; }
+.section-{{ section.id }} .cf-card__excerpt{ font-size:12px; opacity:.9; margin:6px 0 0; }
+
+/* ===== Mobile IG: ocultar info ===== */
+@media (max-width: 989px){
+  .section-{{ section.id }} .cf-card__info{ display:none; }
+}
+
+/* Utilities */
+.one-line{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.two-lines{
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
+}
+</style>
+
+{% schema %}
+{
+  "name": "Feed: Colección o Blog",
+  "settings": [
+    { "type": "text", "id": "title", "label": "Título", "default": "Novedades" },
+
+    {
+      "type": "select",
+      "id": "content_type",
+      "label": "¿Qué mostrar?",
+      "default": "articles",
+      "options": [
+        { "value": "articles", "label": "Artículos (Blog)" },
+        { "value": "products", "label": "Productos (Colección)" }
+      ]
+    },
+
+    { "type": "blog", "id": "blog", "label": "Blog (para Artículos)" },
+    { "type": "collection", "id": "collection", "label": "Colección (para Productos)" },
+
+    { "type": "text", "id": "tags", "label": "Filtrar por etiquetas (separar por comas)", "default": "sin filtro" },
+    {
+      "type": "select",
+      "id": "tag_mode",
+      "label": "Modo de filtro",
+      "default": "any",
+      "options": [
+        { "value": "any", "label": "Coincide cualquiera" },
+        { "value": "all", "label": "Deben coincidir todas" }
+      ]
+    },
+
+    { "type": "range", "id": "limit", "label": "Máximo de ítems", "min": 1, "max": 50, "step": 1, "default": 20 }
+  ],
+  "presets": [
+    { "name": "Feed: Colección o Blog" }
+  ]
+}
+{% endschema %}

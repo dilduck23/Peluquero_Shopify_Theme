@@ -1,0 +1,218 @@
+{% comment %}
+  Row Carousel (Auto + Orden Handles + Links Personalizados)
+  - Ordena usando la lógica de Handles (Infalible).
+  - collection_handle: concatena '/collections/' + texto.
+{% endcomment %}
+
+<section class="seph-row section-{{ section.id }}"
+  style="
+    --gap: {{ section.settings.gap | default: 8 }}px;
+    --edge: {{ section.settings.edge | default: 16 }}px;
+    --vpad: {{ section.settings.vpad | default: 20 }}px;
+    --card-w-desktop: 545px;
+    --card-w-mobile: 340px;
+  ">
+
+  <div class="sr__viewport">
+    <button class="sr__nav sr__nav--prev" aria-label="Anterior" type="button">‹</button>
+
+    <div class="sr__track" id="track-{{ section.id }}" role="list" tabindex="0">
+      
+      {% comment %} 
+        ==================================================
+        1. ORDENAMIENTO (LÓGICA DE HANDLES)
+        ==================================================
+      {% endcomment %}
+      
+      {% assign raw_items = shop.metaobjects.carousel_item.values %}
+      {% assign sort_string = "" %}
+      
+      {% for item in raw_items %}
+        {% assign p_val = item.priority.value | default: 999 %}
+        {% assign p_padded = p_val | prepend: '000000' | slice: -6, 6 %}
+        {% assign key = p_padded | append: '###' | append: item.system.handle %}
+        {% assign sort_string = sort_string | append: key | append: ',' %}
+      {% endfor %}
+
+      {% assign sorted_keys = sort_string | split: ',' | sort %}
+      {% assign items_found = false %}
+
+      {% comment %} 
+        ==================================================
+        2. BUCLE FINAL
+        ==================================================
+      {% endcomment %}
+      
+      {% for key in sorted_keys %}
+        {% if key != blank %}
+          
+          {% assign parts = key | split: '###' %}
+          {% assign item_handle = parts[1] %}
+          {% assign item = shop.metaobjects.carousel_item[item_handle] %}
+
+          {% comment %} Filtro de Visibilidad {% endcomment %}
+          {% if item and item.published.value == true %}
+            {% assign items_found = true %}
+
+            {% comment %} === VARIABLES === {% endcomment %}
+            {% assign m_title = item.title.value %}
+            {% assign m_subtitle = item.subtitle.value %}
+            {% assign m_text = item.text.value %}
+            {% assign m_image = item.file.value %}
+            {% assign m_btn_text = item.link_label.value %}
+            
+            {% assign c_band_bg = item.band_bg.value | default: '#f6e2e7' %}
+            {% assign c_title = item.title_color.value | default: '#111111' %}
+            {% assign c_text = item.text_color.value | default: '#222222' %}
+
+            {% comment %} 
+               === NUEVA LÓGICA DE LINKS === 
+            {% endcomment %}
+            {% assign final_link = blank %}
+            
+            {% comment %} 1. URL Externa (Prioridad máxima) {% endcomment %}
+            {% if item.url_link.value != blank %}
+              {% if item.url_link.value.url %}
+                {% assign final_link = item.url_link.value.url %}
+              {% else %}
+                {% assign final_link = item.url_link.value %}
+              {% endif %}
+            
+            {% comment %} 2. Handle de Colección (Texto simple: 'planchas' -> '/collections/planchas') {% endcomment %}
+            {% elsif item.collection_handle.value != blank %}
+              {% assign final_link = '/collections/' | append: item.collection_handle.value %}
+            
+            {% comment %} 3. Query de Búsqueda (Texto avanzado) {% endcomment %}
+            {% elsif item.collection_query.value != blank %}
+              {% assign final_link = routes.search_url | append: '?q=' | append: item.collection_query.value %}
+            {% endif %}
+
+            {% assign alt_txt = m_image.alt | default: m_title | default: 'Banner' %}
+
+            <article class="sr__card" role="listitem">
+              {% if final_link != blank %}
+                <a class="sr__link" href="{{ final_link }}" aria-label="{{ m_title | escape }}">
+              {% endif %}
+
+                <div class="sr__media">
+                  {% if m_image != blank %}
+                    {{ m_image
+                      | image_url: width: 1200
+                      | image_tag:
+                          loading: 'lazy',
+                          widths: '600,900,1200',
+                          sizes: '(max-width: 749px) var(--card-w-mobile), var(--card-w-desktop)',
+                          class: 'sr__img',
+                          alt: alt_txt | escape
+                    }}
+                  {% else %}
+                    <div class="sr__placeholder"></div>
+                  {% endif %}
+                </div>
+
+                <div class="sr__content"
+                    style="
+                      --card-bg: {{ c_band_bg }};
+                      --title: {{ c_title }};
+                      --text: {{ c_text }};
+                    ">
+                  {% if m_title != blank %}
+                    <h3 class="sr__title one-line">{{ m_title }}</h3>
+                  {% endif %}
+                  
+                  {% if m_subtitle != blank %}
+                    <p class="sr__text one-line" style="font-weight: 800;">{{ m_subtitle }}</p>
+                  {% endif %}
+                  
+                  {% if m_text != blank %}
+                    <p class="sr__text one-line">{{ m_text }}</p>
+                  {% endif %}
+                  
+                  {% if m_btn_text != blank and final_link != blank %}
+                    <span class="sr__cta one-line">{{ m_btn_text }} ▸</span>
+                  {% endif %}
+                </div>
+
+              {% if final_link != blank %}</a>{% endif %}
+            </article>
+          
+          {% endif %} {% comment %} Fin check published {% endcomment %}
+        {% endif %} {% comment %} Fin check key blank {% endcomment %}
+      {% endfor %}
+
+      {% if items_found == false %}
+        <style>.section-{{ section.id }} { display: none !important; }</style>
+      {% endif %}
+
+    </div>
+
+    <button class="sr__nav sr__nav--next" aria-label="Siguiente" type="button">›</button>
+  </div>
+</section>
+
+<style>
+/* ===== Layout ===== */
+.section-{{ section.id }} .sr__viewport{ position:relative; width:100%; padding:var(--vpad) 0; }
+.section-{{ section.id }}{ --card-w: var(--card-w-mobile); }
+.section-{{ section.id }} .sr__track{ display:grid; grid-auto-flow:column; grid-auto-columns: var(--card-w); gap:var(--gap); overflow-x:auto; scroll-snap-type:x mandatory; -webkit-overflow-scrolling:touch; padding-inline: var(--edge); scroll-padding-inline: var(--edge) calc(var(--edge) + var(--gap)); scrollbar-width:none; }
+.section-{{ section.id }} .sr__track::-webkit-scrollbar{ display:none; }
+@media (min-width:750px){ .section-{{ section.id }}{ --card-w: var(--card-w-desktop); } }
+
+/* ===== Tarjeta ===== */
+.section-{{ section.id }} .sr__card{ width:var(--card-w); height: calc(var(--card-w) * 494 / 545); scroll-snap-align:start; background:#fff; border-radius:4px; overflow:hidden; box-shadow:0 2px 10px rgba(0,0,0,.06); display:flex; flex-direction:column; }
+.section-{{ section.id }} .sr__link{ display:flex; flex-direction:column; min-height:100%; color:inherit; text-decoration:none; }
+.section-{{ section.id }} .sr__media{ position: relative; width: 100%; height: calc(var(--card-w) * 363 / 545); flex: none; background: #f5f5f5; }
+.section-{{ section.id }} .sr__img{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block; }
+.section-{{ section.id }} .sr__placeholder{ width:100%; height:100%; background:repeating-linear-gradient(45deg,#eee,#eee 10px,#f6f6f6 10px,#f6f6f6 20px); }
+
+/* Banda */
+.section-{{ section.id }} .sr__content{ box-sizing: border-box; width: 100%; height: calc(var(--card-w) * 131 / 545); flex: none; background: var(--card-bg); color: var(--text); padding: 16px; display: flex; flex-direction: column; gap: 4px; justify-content: center; }
+.section-{{ section.id }} .one-line{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.section-{{ section.id }} .sr__title{ margin:0; color: var(--title); font-weight:800; line-height:1.2; font-size: clamp(18px, 1.6vw, 22px); }
+.section-{{ section.id }} .sr__text{ margin:0; line-height:1.4; font-size:14px; opacity:.9; }
+.section-{{ section.id }} .sr__cta{ margin-top:auto; display:inline-block; font-weight:800; font-size:13px; border-bottom:1px solid currentColor; color: var(--title); padding-bottom:1px; }
+
+/* Navegación */
+.section-{{ section.id }} .sr__nav{ position:absolute; top:50%; transform:translateY(-50%); z-index:3; width:32px; height:32px; border-radius:999px; border:1px solid #e5e5e5; background:#fff; box-shadow:0 2px 8px rgba(0,0,0,.06); display:flex; align-items:center; justify-content:center; cursor:pointer; opacity:.95; }
+.section-{{ section.id }} .sr__nav--prev{ left: calc(var(--edge) - 8px); }
+.section-{{ section.id }} .sr__nav--next{ right: calc(var(--edge) - 8px); }
+.section-{{ section.id }} .sr__nav:disabled{ opacity:.4; cursor:not-allowed; }
+
+/* Mobile Tweaks */
+@media (max-width: 749px){ 
+  .section-{{ section.id }} .sr__content{ padding: 12px 12px 10px; gap: 2px; } 
+  .section-{{ section.id }} .sr__title{ font-size: clamp(16px, 4.6vw, 18px); line-height: 1.15; } 
+  .section-{{ section.id }} .sr__text{ font-size: 12px; line-height: 1.25; opacity: .95; } 
+  .section-{{ section.id }} .sr__cta{ font-size: 12px; border-bottom-width: 1px; } 
+}
+</style>
+
+<script>
+(() => {
+  const sec = document.querySelector('.section-{{ section.id }}');
+  if (!sec) return;
+  const track = sec.querySelector('#track-{{ section.id }}');
+  const prev  = sec.querySelector('.sr__nav--prev');
+  const next  = sec.querySelector('.sr__nav--next');
+  const getGap = () => parseFloat(getComputedStyle(track).gap || 0);
+  const getCardWidth = () => { const first = track.querySelector('.sr__card'); return first ? first.getBoundingClientRect().width + getGap() : 0; };
+  const getMaxScroll = () => Math.max(0, track.scrollWidth - track.clientWidth);
+  const updateButtons = () => { const sl = track.scrollLeft, max = getMaxScroll(); prev.disabled = sl <= 2; next.disabled = sl >= (max - 2); };
+  const go = (dir = 1) => { const step = getCardWidth(), max = getMaxScroll(), sl = track.scrollLeft; const delta = Math.min(step, dir > 0 ? Math.max(0, max - sl) : Math.max(0, sl)); const target = dir > 0 ? Math.min(max, sl + delta) : Math.max(0, sl - delta); track.scrollTo({ left: target, behavior: 'smooth' }); setTimeout(updateButtons, 350); };
+  prev.addEventListener('click', () => go(-1)); next.addEventListener('click', () => go(1)); track.addEventListener('scroll', updateButtons); window.addEventListener('resize', updateButtons); updateButtons();
+})();
+</script>
+
+{% schema %}
+{
+  "name": "Row Carousel (MetaData)",
+  "settings": [
+    { "type": "header", "content": "Configuración Automática" },
+    { "type": "paragraph", "content": "Las tarjetas se leen automáticamente. Se usa el campo 'priority' para ordenar (1, 2, 3...)." },
+    { "type": "range", "id": "gap", "label": "Espacio (px)", "min": 8, "max": 32, "step": 1, "default": 8 },
+    { "type": "range", "id": "edge", "label": "Padding Lat (px)", "min": 0, "max": 40, "step": 1, "default": 16 },
+    { "type": "range", "id": "vpad", "label": "Padding Vert (px)", "min": 0, "max": 40, "step": 1, "default": 20 }
+  ],
+  "presets": [{ "name": "Row Carousel (MetaData)" }]
+}
+{% endschema %}

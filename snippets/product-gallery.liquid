@@ -1,0 +1,47 @@
+{%- comment -%} Recibe: product (obj), ar (relación), media (array) {%- endcomment -%}
+{%- assign media = media | default: product.media -%}
+{%- assign ar = ar | default: 1 -%}
+
+<product-gallery class="product-gallery--thumbs-left">
+  <div class="product-gallery__main-container" style="--pg-ar: {{ ar }};">
+    <button class="gallery-main-nav-button gallery-main-nav-button--prev" aria-label="Anterior">‹</button>
+    <ul class="product-gallery__main-list" role="list">
+      {%- for m in media -%}
+        <li class="product-gallery__main-item {% unless forloop.first %}hidden{% endunless %}" data-media-id="{{ m.id }}">
+          {%- case m.media_type -%}
+            {%- when 'image' -%}
+              <div class="product-zoom-container">
+                <img class="product-zoom-image"
+                     src="{{ m | image_url: width: 1024 }}"
+                     data-zoom-src="{{ m | image_url: width: 2000 }}"
+                     alt="{{ m.alt | escape }}"
+                     width="{{ m.width }}" height="{{ m.height }}"
+                     loading="{% if forloop.first %}eager{% else %}lazy{% endif %}">
+              </div>
+            {%- when 'external_video','video' -%}
+              {{ m | video_tag: controls: true, class: 'product-video' }}
+            {%- else -%}
+              <p>Unsupported media type</p>
+          {%- endcase -%}
+        </li>
+      {%- endfor -%}
+    </ul>
+    <button class="gallery-main-nav-button gallery-main-nav-button--next" aria-label="Siguiente">›</button>
+  </div>
+
+  {%- if media.size > 1 -%}
+    <div class="product-gallery__thumbnail-wrapper">
+      <button class="thumbnail-nav-button" aria-label="Anterior">‹</button>
+      <ul class="product-gallery__thumbnail-list" role="list">
+        {%- for m in media -%}
+          <li class="product-gallery__thumbnail-item">
+            <button class="product-gallery__thumbnail-button" data-target-media-id="{{ m.id }}" {% if forloop.first %}aria-current="true"{% endif %}>
+              <img src="{{ m.preview_image | image_url: width: 200, height: 200 }}" alt="{{ m.alt | escape }}" width="100" height="100" loading="{% if forloop.first %}eager{% else %}lazy{% endif %}">
+            </button>
+          </li>
+        {%- endfor -%}
+      </ul>
+      <button class="thumbnail-nav-button" aria-label="Siguiente">›</button>
+    </div>
+  {%- endif -%}
+</product-gallery>

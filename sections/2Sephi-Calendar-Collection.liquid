@@ -1,0 +1,895 @@
+{% comment %}
+  2SephiCalendar Collection: Vista completa de eventos
+  - Sidebar con filtros: Local, Desde, Hasta, Tipo
+  - Lista de eventos ordenados por fecha
+  - Mismo diseño que las cards del calendario principal
+{% endcomment %}
+
+{%- liquid
+  assign colors = '#FF90BC,#FFC0D9,#F9F9E0,#8ACDD7' | split: ','
+  assign colors_size = colors.size
+  assign metaobject_type = 'activacion'
+  assign today_str = 'now' | date: '%Y-%m-%d'
+  assign today_timestamp = 'now' | date: '%s' | plus: 0
+  assign one_day_seconds = 86400
+-%}
+
+<section class="calcol section-{{ section.id }}">
+  <div class="calcol__wrap">
+    <!-- Header -->
+    <header class="calcol__header">
+      <h1 class="calcol__h1">{{ section.settings.title | default: 'Calendario Peluquero' }}</h1>
+      {% if section.settings.subtitle != blank %}
+        <p class="calcol__sub">{{ section.settings.subtitle }}</p>
+      {% endif %}
+    </header>
+
+    <!-- Filtros Sidebar -->
+    <aside class="calcol__filters" aria-label="Filtros">
+      <div class="flt__group" data-filter-group="type">
+        <button class="flt__title" type="button" data-acc>Tipo</button>
+        <div class="flt__body" id="flt-type-{{ section.id }}">
+          <label><input type="checkbox" value="Activación"> Activación</label>
+          <label><input type="checkbox" value="Promoción"> Promoción</label>
+        </div>
+      </div>
+
+      <div class="flt__group" data-filter-group="location">
+        <button class="flt__title" type="button" data-acc>Local</button>
+        <div class="flt__body" id="flt-location-{{ section.id }}"></div>
+      </div>
+
+      <div class="flt__group" data-filter-group="date-from">
+        <button class="flt__title" type="button" data-acc>Fecha</button>
+        <div class="flt__body">
+          <input type="date" id="flt-from-{{ section.id }}" class="flt__date-input">
+        </div>
+      </div>
+
+      <button class="flt__clear" type="button" id="flt-clear-{{ section.id }}">Limpiar filtros</button>
+    </aside>
+
+    <!-- Lista de Eventos -->
+    <div class="calcol__content">
+      <div class="calcol__month-header" id="month-header-{{ section.id }}"></div>
+
+      <div class="calcol__list" id="events-list-{{ section.id }}" role="list">
+        {% assign color_index = 0 %}
+        {% assign all_locations = '' %}
+
+        {% for item in shop.metaobjects[metaobject_type].values %}
+          {% assign evt_title = item.title.value | default: '' %}
+          {% assign evt_type = item.type.value | default: '' %}
+          {% assign evt_start = item.start_date.value | default: '' %}
+          {% assign evt_end = item.end_date.value | default: evt_start %}
+          {% assign evt_hour = item.hour.value | default: '' %}
+          {% assign evt_desc = item.description_text.value | default: '' %}
+          {% assign evt_locations = item.locations.value | default: '' %}
+          {% assign evt_btn_text = item.button_text.value | default: '' %}
+          {% assign evt_btn_link = item.button_link.value | default: '' %}
+
+          {% comment %} Validar campos obligatorios {% endcomment %}
+          {% if evt_title == blank or evt_start == blank or evt_type == blank %}
+            {% continue %}
+          {% endif %}
+
+          {% comment %} Recopilar ubicaciones únicas {% endcomment %}
+          {% if evt_locations != blank %}
+            {% assign locs_array = evt_locations | split: '|' %}
+            {% for loc in locs_array %}
+              {% assign loc_clean = loc | strip %}
+              {% unless all_locations contains loc_clean %}
+                {% if all_locations != blank %}
+                  {% assign all_locations = all_locations | append: '|||' %}
+                {% endif %}
+                {% assign all_locations = all_locations | append: loc_clean %}
+              {% endunless %}
+            {% endfor %}
+          {% endif %}
+
+          {% comment %} Timestamps {% endcomment %}
+          {% assign start_timestamp = evt_start | date: '%s' | plus: 0 %}
+          {% assign end_timestamp = evt_end | date: '%s' | plus: 0 %}
+
+          {% comment %} Fecha a mostrar (hoy si ya pasó el start) {% endcomment %}
+          {% if start_timestamp < today_timestamp %}
+            {% assign display_date = today_str %}
+          {% else %}
+            {% assign display_date = evt_start %}
+          {% endif %}
+
+          {% comment %} Formato de fecha {% endcomment %}
+          {% assign day_num = display_date | date: '%d' %}
+          {% assign month_num = display_date | date: '%-m' | plus: 0 %}
+          {% assign weekday_num = display_date | date: '%w' | plus: 0 %}
+          {% assign year_num = display_date | date: '%Y' %}
+          {% assign month_year = display_date | date: '%Y-%m' %}
+
+          {% if display_date == today_str %}
+            {% assign weekday_es = '¡VEN HOY!' %}
+          {% else %}
+            {% case weekday_num %}
+              {% when 0 -%}
+                {%- assign weekday_es = 'DOM' %}
+              {% when 1 -%}
+                {%- assign weekday_es = 'LUN' %}
+              {% when 2 -%}
+                {%- assign weekday_es = 'MAR' %}
+              {% when 3 -%}
+                {%- assign weekday_es = 'MIÉ' %}
+              {% when 4 -%}
+                {%- assign weekday_es = 'JUE' %}
+              {% when 5 -%}
+                {%- assign weekday_es = 'VIE' %}
+              {% when 6 -%}
+                {%- assign weekday_es = 'SÁB' %}
+            {% endcase %}
+          {% endif %}
+
+          {% case month_num %}
+            {% when 1 -%}
+              {%- assign month_es = 'Enero' %}
+            {% when 2 -%}
+              {%- assign month_es = 'Febrero' %}
+            {% when 3 -%}
+              {%- assign month_es = 'Marzo' %}
+            {% when 4 -%}
+              {%- assign month_es = 'Abril' %}
+            {% when 5 -%}
+              {%- assign month_es = 'Mayo' %}
+            {% when 6 -%}
+              {%- assign month_es = 'Junio' %}
+            {% when 7 -%}
+              {%- assign month_es = 'Julio' %}
+            {% when 8 -%}
+              {%- assign month_es = 'Agosto' %}
+            {% when 9 -%}
+              {%- assign month_es = 'Septiembre' %}
+            {% when 10 -%}
+              {%- assign month_es = 'Octubre' %}
+            {% when 11 -%}
+              {%- assign month_es = 'Noviembre' %}
+            {% when 12 -%}
+              {%- assign month_es = 'Diciembre' %}
+          {% endcase %}
+
+          {% comment %} Fecha fin formateada {% endcomment %}
+          {% assign end_day = evt_end | date: '%d' %}
+          {% assign end_month_num = evt_end | date: '%-m' | plus: 0 %}
+          {% case end_month_num %}
+            {% when 1 -%}
+              {%- assign end_month_es = 'Ene' %}
+            {% when 2 -%}
+              {%- assign end_month_es = 'Feb' %}
+            {% when 3 -%}
+              {%- assign end_month_es = 'Mar' %}
+            {% when 4 -%}
+              {%- assign end_month_es = 'Abr' %}
+            {% when 5 -%}
+              {%- assign end_month_es = 'May' %}
+            {% when 6 -%}
+              {%- assign end_month_es = 'Jun' %}
+            {% when 7 -%}
+              {%- assign end_month_es = 'Jul' %}
+            {% when 8 -%}
+              {%- assign end_month_es = 'Ago' %}
+            {% when 9 -%}
+              {%- assign end_month_es = 'Sep' %}
+            {% when 10 -%}
+              {%- assign end_month_es = 'Oct' %}
+            {% when 11 -%}
+              {%- assign end_month_es = 'Nov' %}
+            {% when 12 -%}
+              {%- assign end_month_es = 'Dic' %}
+          {% endcase %}
+
+          {% comment %} Color rotativo {% endcomment %}
+          {% assign bg_color = colors[color_index] %}
+          {% assign color_index = color_index | plus: 1 | modulo: colors_size %}
+
+          <article
+            class="calcol__event"
+            role="listitem"
+            data-start="{{ evt_start }}"
+            data-end="{{ evt_end }}"
+            data-type="{{ evt_type | escape }}"
+            data-locations="{{ evt_locations | escape }}"
+            data-month-year="{{ month_year }}"
+            data-month-name="{{ month_es }} {{ year_num }}"
+          >
+            <!-- Fecha compacta -->
+            <div class="calcol__date">
+              <span class="calcol__weekday">{{ weekday_es }}</span>
+              <span class="calcol__day">{{ day_num }}</span>
+            </div>
+
+            <!-- Card del evento -->
+            <div class="calcol__card" style="--card-bg: {{ bg_color }};">
+              <div class="calcol__card-header">
+                {% if evt_hour != blank %}
+                  <span class="calcol__time">🕐 {{ evt_hour }}</span>
+                {% endif %}
+                {% if evt_start != evt_end %}
+                  <span class="calcol__range"
+                    >📅 {{ evt_start | date: '%d' }}
+                    {{ month_es | slice: 0, 3 }} - {{ end_day }}
+                    {{ end_month_es -}}
+                  </span>
+                {% endif %}
+              </div>
+
+              <h2 class="calcol__title">{{ evt_title }}</h2>
+
+              <div class="calcol__meta">
+                <span class="calcol__type-badge">{{ evt_type }}</span>
+                {% if evt_locations != blank %}
+                  <span class="calcol__location">📍 {{ evt_locations | replace: '|', ', ' }}</span>
+                {% endif %}
+              </div>
+
+              {% if evt_desc != blank %}
+                <p class="calcol__desc">{{ evt_desc }}</p>
+              {% endif %}
+
+              {% if evt_btn_text != blank and evt_btn_link != blank %}
+                <a href="{{ evt_btn_link }}" class="calcol__cta">{{ evt_btn_text }} ▸</a>
+              {% endif %}
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+
+      <div class="calcol__empty" id="empty-{{ section.id }}" hidden>
+        <p>No hay eventos que coincidan con los filtros seleccionados.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Drawer Mobile -->
+  <div class="filters-drawer" id="drawer-{{ section.id }}" aria-hidden="true">
+    <div class="filters-drawer__panel" role="dialog" aria-label="Filtrar eventos">
+      <div class="filters-drawer__header">
+        <span>Filtrar Eventos</span>
+        <button class="filters-drawer__close" type="button" id="drawer-close-{{ section.id }}" aria-label="Cerrar">
+          ×
+        </button>
+      </div>
+      <div class="filters-drawer__content" id="drawer-groups-{{ section.id }}"></div>
+      <div class="filters-drawer__footer">
+        <button class="filters-drawer__clear" type="button" id="drawer-clear-{{ section.id }}">Limpiar</button>
+        <button class="filters-drawer__apply" type="button" id="drawer-apply-{{ section.id }}">Aplicar filtros</button>
+      </div>
+    </div>
+    <div class="filters-drawer__overlay" id="drawer-overlay-{{ section.id }}"></div>
+  </div>
+
+  <!-- Botón filtros mobile -->
+  <button class="calcol__filters-toggle" type="button" id="flt-toggle-{{ section.id }}">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="8" cy="6" r="2" fill="currentColor"/><circle cx="16" cy="12" r="2" fill="currentColor"/><circle cx="10" cy="18" r="2" fill="currentColor"/>
+    </svg>
+    Filtros
+  </button>
+
+  <!-- Datos para JS -->
+  <script type="application/json" id="locations-data-{{ section.id }}">
+    {{ all_locations | json }}
+  </script>
+</section>
+
+<style>
+  .section-{{ section.id }} {
+    --ff: 'Poppins', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 32px 16px;
+    font-family: var(--ff);
+    color: #000;
+  }
+
+  /* Layout */
+  .calcol__wrap {
+    display: grid;
+    grid-template-columns: 260px 1fr;
+    gap: 32px;
+    align-items: start;
+  }
+  .calcol__header {
+    grid-column: 1 / -1;
+    margin-bottom: 16px;
+  }
+  .calcol__h1 {
+    margin: 0;
+    font-size: 32px;
+    font-weight: 800;
+  }
+  .calcol__sub {
+    margin: 8px 0 0;
+    color: #64748b;
+    font-size: 14px;
+  }
+
+  /* Sidebar Filtros */
+  .calcol__filters {
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 16px;
+    padding: 16px;
+    position: sticky;
+    top: 100px;
+  }
+  .flt__group {
+    border-bottom: 1px solid #f1f5f9;
+    padding: 12px 0;
+  }
+  .flt__group:last-of-type {
+    border-bottom: none;
+  }
+  .flt__title {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: none;
+    border: none;
+    font-family: var(--ff);
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    padding: 0;
+    text-align: left;
+  }
+  .flt__title::after {
+    content: "▸";
+    font-size: 12px;
+    transition: transform 0.2s;
+  }
+  .flt__title.is-open::after {
+    transform: rotate(90deg);
+  }
+  .flt__body {
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px 0 4px;
+  }
+  .flt__body.is-open {
+    display: flex;
+  }
+  .flt__body label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .flt__body input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    cursor: pointer;
+  }
+  .flt__date-input {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    font-family: var(--ff);
+    font-size: 13px;
+  }
+  .flt__clear {
+    width: 100%;
+    margin-top: 16px;
+    padding: 10px;
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    font-family: var(--ff);
+    font-size: 13px;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  .flt__clear:hover {
+    background: #f8fafc;
+  }
+
+  /* Lista de eventos */
+  .calcol__content {
+    min-height: 400px;
+  }
+  .calcol__month-header {
+    font-size: 20px;
+    font-weight: 700;
+    padding: 16px 0;
+    border-bottom: 1px solid #e5e7eb;
+    margin-bottom: 24px;
+  }
+  .calcol__list {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  /* Evento */
+  .calcol__event {
+    display: grid;
+    grid-template-columns: 70px 1fr;
+    gap: 20px;
+    align-items: start;
+  }
+  .calcol__date {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding-top: 8px;
+  }
+  .calcol__weekday {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: #64748b;
+  }
+  .calcol__day {
+    font-size: 32px;
+    font-weight: 900;
+    line-height: 1;
+  }
+
+  /* Card */
+  .calcol__card {
+    background: var(--card-bg, #FFC0D9);
+    border-radius: 16px;
+    padding: 20px;
+    transition: transform 0.2s, box-shadow 0.2s;
+  }
+  .calcol__card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.1);
+  }
+  .calcol__card-header {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    margin-bottom: 8px;
+    font-size: 13px;
+    color: #000;
+    opacity: 0.7;
+  }
+  .calcol__title {
+    margin: 0 0 10px;
+    font-size: 22px;
+    font-weight: 800;
+    line-height: 1.2;
+  }
+  .calcol__meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+  .calcol__type-badge {
+    background: rgba(255,255,255,0.9);
+    padding: 4px 12px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+  .calcol__location {
+    font-size: 13px;
+    color: #000;
+    opacity: 0.8;
+  }
+  .calcol__desc {
+    margin: 0 0 14px;
+    font-size: 14px;
+    line-height: 1.5;
+    opacity: 0.85;
+  }
+  .calcol__cta {
+    display: inline-block;
+    font-size: 14px;
+    font-weight: 800;
+    color: #000;
+    text-decoration: none;
+  }
+  .calcol__cta:hover {
+    text-decoration: underline;
+  }
+
+  /* Empty state */
+  .calcol__empty {
+    text-align: center;
+    padding: 60px 20px;
+    color: #64748b;
+  }
+
+  /* Botón filtros mobile */
+  .calcol__filters-toggle {
+    display: none;
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #000;
+    color: #fff;
+    border: none;
+    border-radius: 999px;
+    padding: 12px 24px;
+    font-family: var(--ff);
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    z-index: 100;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+    align-items: center;
+    gap: 8px;
+  }
+
+  /* Drawer Mobile */
+  .filters-drawer {
+    position: fixed;
+    inset: 0;
+    display: none;
+    z-index: 9999;
+  }
+  .filters-drawer.is-open {
+    display: block;
+  }
+  .filters-drawer__overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(0,0,0,0.5);
+  }
+  .filters-drawer__panel {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    max-height: 80vh;
+    background: #fff;
+    border-top-left-radius: 20px;
+    border-top-right-radius: 20px;
+    display: flex;
+    flex-direction: column;
+    transform: translateY(100%);
+    transition: transform 0.3s ease;
+  }
+  .filters-drawer.is-open .filters-drawer__panel {
+    transform: translateY(0);
+  }
+  .filters-drawer__header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 16px 20px;
+    border-bottom: 1px solid #eee;
+    font-weight: 700;
+    font-size: 16px;
+  }
+  .filters-drawer__close {
+    background: none;
+    border: none;
+    font-size: 24px;
+    cursor: pointer;
+  }
+  .filters-drawer__content {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px 20px;
+  }
+  .filters-drawer__footer {
+    display: flex;
+    gap: 12px;
+    padding: 16px 20px;
+    border-top: 1px solid #eee;
+  }
+  .filters-drawer__clear {
+    background: none;
+    border: none;
+    text-decoration: underline;
+    cursor: pointer;
+    font-family: var(--ff);
+  }
+  .filters-drawer__apply {
+    flex: 1;
+    background: #000;
+    color: #fff;
+    border: none;
+    border-radius: 999px;
+    padding: 14px;
+    font-family: var(--ff);
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  /* Mobile */
+  @media (max-width: 768px) {
+    .calcol__wrap {
+      grid-template-columns: 1fr;
+    }
+    .calcol__filters {
+      display: none;
+    }
+    .calcol__filters-toggle {
+      display: flex;
+    }
+    .calcol__event {
+      grid-template-columns: 55px 1fr;
+      gap: 12px;
+    }
+    .calcol__day {
+      font-size: 26px;
+    }
+    .calcol__title {
+      font-size: 18px;
+    }
+    .calcol__card {
+      padding: 16px;
+    }
+  }
+</style>
+
+<script>
+  (function () {
+    console.log('Calendar Collection script starting...');
+
+    const sec = document.querySelector('.section-{{ section.id }}');
+    if (!sec) {
+      console.log('Section not found!');
+      return;
+    }
+    console.log('Section found:', sec);
+
+    const list = sec.querySelector('#events-list-{{ section.id }}');
+    const monthHeader = sec.querySelector('#month-header-{{ section.id }}');
+    const emptyState = sec.querySelector('#empty-{{ section.id }}');
+    const clearBtn = sec.querySelector('#flt-clear-{{ section.id }}');
+    const fromInput = sec.querySelector('#flt-from-{{ section.id }}');
+    const toInput = sec.querySelector('#flt-to-{{ section.id }}');
+    const locationsData = sec.querySelector('#locations-data-{{ section.id }}');
+
+    if (!list) {
+      console.log('List not found!');
+      return;
+    }
+
+    let allEvents = Array.from(list.querySelectorAll('.calcol__event'));
+    console.log('Events found:', allEvents.length);
+
+    // Ordenar por start_date
+    allEvents.sort((a, b) => new Date(a.dataset.start) - new Date(b.dataset.start));
+    allEvents.forEach((ev) => list.appendChild(ev));
+
+    // Poblar filtro de ubicaciones
+    if (locationsData) {
+      try {
+        const locsStr = JSON.parse(locationsData.textContent.trim() || '""');
+        console.log('Locations data:', locsStr);
+        if (locsStr && typeof locsStr === 'string') {
+          const locs = locsStr.split('|||').filter((l) => l.trim());
+          const locBody = sec.querySelector('#flt-location-{{ section.id }}');
+          if (locBody && locs.length) {
+            locs.sort().forEach((loc) => {
+              const label = document.createElement('label');
+              label.innerHTML = `<input type="checkbox" value="${loc.replace(/"/g, '&quot;')}"> ${loc}`;
+              locBody.appendChild(label);
+            });
+            console.log('Locations checkboxes added:', locs.length);
+          }
+        }
+      } catch (e) {
+        console.log('Error parsing locations:', e);
+      }
+    }
+
+    // Acordeones - abrir todos por defecto
+    sec.querySelectorAll('.calcol__filters [data-acc]').forEach((btn) => {
+      const body = btn.nextElementSibling;
+      if (body) body.classList.add('is-open');
+      btn.classList.add('is-open');
+      btn.addEventListener('click', () => {
+        if (body) body.classList.toggle('is-open');
+        btn.classList.toggle('is-open');
+      });
+    });
+
+    // Filtrar
+    function applyFilters() {
+      console.log('applyFilters called');
+
+      // Obtener checkboxes seleccionados de tipo
+      const typeCheckboxes = sec.querySelectorAll(
+        '.calcol__filters [data-filter-group="type"] input[type="checkbox"]:checked'
+      );
+      const selTypes = Array.from(typeCheckboxes).map((i) => i.value);
+
+      // Obtener checkboxes seleccionados de ubicación
+      const locCheckboxes = sec.querySelectorAll(
+        '.calcol__filters [data-filter-group="location"] input[type="checkbox"]:checked'
+      );
+      const selLocs = Array.from(locCheckboxes).map((i) => i.value);
+
+      const fromDate = fromInput && fromInput.value ? new Date(fromInput.value + 'T00:00:00') : null;
+      const toDate = toInput && toInput.value ? new Date(toInput.value + 'T23:59:59') : null;
+
+      console.log('Filter values:', { selTypes, selLocs, fromDate, toDate });
+
+      let visibleCount = 0;
+
+      allEvents.forEach((ev) => {
+        let show = true;
+
+        // Filtro tipo
+        if (selTypes.length > 0 && !selTypes.includes(ev.dataset.type)) {
+          show = false;
+        }
+
+        // Filtro ubicación
+        if (show && selLocs.length > 0) {
+          const evLocs = (ev.dataset.locations || '').toLowerCase();
+          const hasLoc = selLocs.some((loc) => evLocs.includes(loc.toLowerCase()));
+          if (!hasLoc) show = false;
+        }
+
+        // Filtro fecha desde
+        if (show && fromDate) {
+          const evEnd = new Date(ev.dataset.end + 'T23:59:59');
+          if (evEnd < fromDate) show = false;
+        }
+
+        // Filtro fecha hasta
+        if (show && toDate) {
+          const evStart = new Date(ev.dataset.start + 'T00:00:00');
+          if (evStart > toDate) show = false;
+        }
+
+        ev.hidden = !show;
+        ev.style.display = show ? '' : 'none'; // Fallback por si hidden no funciona
+        if (show) visibleCount++;
+      });
+
+      // Mostrar mes del primer evento visible
+      const firstVisible = allEvents.find((ev) => !ev.hidden);
+      if (firstVisible && monthHeader) {
+        monthHeader.textContent = firstVisible.dataset.monthName;
+        monthHeader.hidden = false;
+      } else if (monthHeader) {
+        monthHeader.hidden = true;
+      }
+
+      if (emptyState) emptyState.hidden = visibleCount > 0;
+      console.log('Visible events:', visibleCount);
+    }
+
+    // Event delegation para todos los inputs de filtro
+    const filtersContainer = sec.querySelector('.calcol__filters');
+    if (filtersContainer) {
+      console.log('Filters container found, adding listener');
+      filtersContainer.addEventListener('change', function (e) {
+        console.log('Change event on:', e.target);
+        if (e.target.matches('input')) {
+          applyFilters();
+        }
+      });
+    } else {
+      console.log('Filters container NOT found!');
+    }
+
+    // Date inputs
+    if (fromInput) fromInput.addEventListener('change', applyFilters);
+    if (toInput) toInput.addEventListener('change', applyFilters);
+
+    // Clear button
+    if (clearBtn) {
+      clearBtn.addEventListener('click', () => {
+        console.log('Clear clicked');
+        sec.querySelectorAll('.calcol__filters input[type="checkbox"]').forEach((i) => (i.checked = false));
+        if (fromInput) fromInput.value = '';
+        if (toInput) toInput.value = '';
+        applyFilters();
+      });
+    }
+
+    // Init
+    console.log('Running initial applyFilters');
+    applyFilters();
+
+    // Drawer Mobile
+    const toggleBtn = sec.querySelector('#flt-toggle-{{ section.id }}');
+    const drawer = sec.querySelector('#drawer-{{ section.id }}');
+    const drawerClose = sec.querySelector('#drawer-close-{{ section.id }}');
+    const drawerOverlay = sec.querySelector('#drawer-overlay-{{ section.id }}');
+    const drawerClear = sec.querySelector('#drawer-clear-{{ section.id }}');
+    const drawerApply = sec.querySelector('#drawer-apply-{{ section.id }}');
+    const drawerGroups = sec.querySelector('#drawer-groups-{{ section.id }}');
+
+    function buildDrawer() {
+      drawerGroups.innerHTML = '';
+      sec.querySelectorAll('.calcol__filters .flt__group').forEach((group) => {
+        const clone = group.cloneNode(true);
+        clone.querySelector('.flt__body')?.classList.add('is-open');
+        clone.querySelector('.flt__title')?.classList.add('is-open');
+        drawerGroups.appendChild(clone);
+      });
+
+      // Sync checkboxes
+      drawerGroups.querySelectorAll('input').forEach((inp) => {
+        inp.addEventListener('change', () => {
+          const grp = inp.closest('.flt__group').dataset.filterGroup;
+          const sidebarInput = sec.querySelector(
+            `.calcol__filters [data-filter-group="${grp}"] input[value="${CSS.escape(inp.value)}"]`
+          );
+          if (sidebarInput) sidebarInput.checked = inp.checked;
+
+          // Date inputs
+          if (inp.type === 'date') {
+            const id = inp.id.includes('from') ? 'flt-from-{{ section.id }}' : 'flt-to-{{ section.id }}';
+            const sidebarDate = sec.querySelector(`#${id}`);
+            if (sidebarDate) sidebarDate.value = inp.value;
+          }
+        });
+      });
+
+      drawerGroups.querySelectorAll('[data-acc]').forEach((btn) => {
+        const body = btn.nextElementSibling;
+        btn.addEventListener('click', () => {
+          body?.classList.toggle('is-open');
+          btn.classList.toggle('is-open');
+        });
+      });
+    }
+
+    function openDrawer() {
+      buildDrawer();
+      drawer.classList.add('is-open');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeDrawer() {
+      drawer.classList.remove('is-open');
+      document.body.style.overflow = '';
+    }
+
+    toggleBtn?.addEventListener('click', openDrawer);
+    drawerClose?.addEventListener('click', closeDrawer);
+    drawerOverlay?.addEventListener('click', closeDrawer);
+    drawerClear?.addEventListener('click', () => {
+      drawerGroups.querySelectorAll('input[type="checkbox"]').forEach((i) => (i.checked = false));
+      drawerGroups.querySelectorAll('input[type="date"]').forEach((i) => (i.value = ''));
+      sec.querySelectorAll('.calcol__filters input[type="checkbox"]').forEach((i) => (i.checked = false));
+      fromInput.value = '';
+      toInput.value = '';
+    });
+    drawerApply?.addEventListener('click', () => {
+      closeDrawer();
+      applyFilters();
+      list.scrollIntoView({ behavior: 'smooth' });
+    });
+  })();
+</script>
+
+{% schema %}
+{
+  "name": "2SephiCalendar Collection",
+  "settings": [
+    {
+      "type": "text",
+      "id": "title",
+      "label": "Título",
+      "default": "Calendario Peluquero"
+    },
+    {
+      "type": "text",
+      "id": "subtitle",
+      "label": "Subtítulo"
+    }
+  ],
+  "presets": [
+    {
+      "name": "2SephiCalendar Collection"
+    }
+  ]
+}
+{% endschema %}

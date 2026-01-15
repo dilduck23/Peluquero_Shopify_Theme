@@ -1,0 +1,25 @@
+{% comment %} Archivo: snippets/custom-header-cart-drawer.liquid {% endcomment %}
+
+<div class="cart-drawer__overlay js-cart-overlay"></div>
+
+<div class="custom-cart-drawer" id="GlobalCartDrawer">
+  <div class="cart-drawer__header">
+    <h2 class="cart-drawer__title">Tu Carrito (<span id="DrawerCount">{{ cart.item_count }}</span>)</h2>
+    <button type="button" class="cart-drawer__close js-close-cart">✕</button>
+  </div>
+  
+  <div class="cart-drawer__body" id="DrawerBody">
+    {% comment %} 
+      Los productos se inyectan aquí automáticamente mediante 
+      el Javascript del snippet custom-header-scripts.liquid 
+    {% endcomment %}
+  </div>
+  
+  <div class="cart-drawer__footer" id="DrawerFooter">
+    <div class="cart-drawer__subtotal">
+      <span>Subtotal:</span>
+      <span id="DrawerTotal">{{ cart.total_price | money }}</span>
+    </div>
+    <a href="/checkout" class="cart-drawer__checkout-btn">Pagar Ahora</a>
+  </div>
+</div>

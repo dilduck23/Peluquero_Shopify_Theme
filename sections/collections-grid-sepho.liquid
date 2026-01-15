@@ -1,0 +1,1166 @@
+{% comment %}
+Colección 3xN con Filtros, Drawer Mobile y "Ver más productos"
+- Renderiza hasta max_render (default 300) para permitir lotes 3x15 en frontend.
+{% endcomment %}
+
+{%- liquid
+  assign col = collection | default: collections[section.settings.collection]
+
+    assign max_render = section.settings.max_render | default: 300
+assign batch_size = section.settings.batch_size | default: 45
+
+  assign ads_every = 4
+
+  # Metaobjeto de lista: tolerante a .value nulo
+  assign ads_refs = col.metafields.custom.collection_ads
+
+
+  assign auto_badge_ns  = section.settings.auto_badge_namespace | default: 'custom'
+  assign auto_badge_key = section.settings.auto_badge_key       | default: 'auto_discount_percent'
+
+  assign col_title    = col.metafields.custom.carousel_title    | default: section.settings.heading
+  assign col_subtitle = col.metafields.custom.carousel_subtitle | default: section.settings.subheading
+
+  assign total_products = col.products_count
+  assign show_load_more = false
+
+  if total_products > batch_size
+    assign show_load_more = true
+  endif
+
+  -%}
+
+
+
+<section class="cgrid section-{{ section.id }}" data-batch="{{ batch_size }}">
+  <div class="cgrid__wrap">
+    <!-- Header -->
+        <header class="cgrid__header cgrid__header--stack">
+      <div class="cgrid__head-left">
+        {% if col_title != blank %}<h2 class="cgrid__h2">{{ col_title }}</h2>{% endif %}
+        {% if col_subtitle != blank %}<div class="cgrid__sub rte">{{ col_subtitle }}</div>{% endif %}
+      </div>
+      <div class="cgrid__head-right">
+        <label class="cgrid__sort" for="sort-{{ section.id }}">Ordenar por</label>
+            <select id="sort-{{ section.id }}"
+                    class="cgrid__sort-select"
+                    aria-label="Ordenar por">
+                  <option value="relevance" selected>Relevancia</option>
+          <option value="best-selling">Más Vendidos</option>
+          <option value="rating">Más Valorados</option>
+          <option value="price-asc">Precio de Menor a Mayor</option>
+          <option value="price-desc">Precio de Mayor a Menor</option>
+          <option value="newest">Nuevos</option>
+        </select>
+        <button class="cgrid__filters-toggle" type="button" id="flt-toggle-{{ section.id }}">Filtros</button>
+      </div>
+    </header>
+
+    <!-- Filtros desktop -->
+    <aside class="cgrid__filters" aria-label="Filtros">
+      <div class="flt__group" data-filter-group="type">
+        <button class="flt__title" type="button" data-acc>Categoria</button>
+        <div class="flt__body" id="flt-type-{{ section.id }}"></div>
+      </div>
+
+      <div class="flt__group" data-filter-group="price">
+        <button class="flt__title" type="button" data-acc>Precio</button>
+        <div class="flt__body">
+          <label><input type="checkbox" value="lt10"> Menos de $10</label>
+          <label><input type="checkbox" value="10to30"> $10 a $30</label>
+          <label><input type="checkbox" value="30to50"> $30 a $50</label>
+          <label><input type="checkbox" value="gt50"> Más de $50</label>
+        </div>
+      </div>
+
+      <div class="flt__group" data-filter-group="vendor">
+        <button class="flt__title" type="button" data-acc>Marca</button>
+        <div class="flt__body" id="flt-vendor-{{ section.id }}"></div>
+      </div>
+
+      <div class="flt__group" data-filter-group="promo">
+        <button class="flt__title" type="button" data-acc>Promo</button>
+        <div class="flt__body">
+          <label><input type="checkbox" value="on-sale"> En oferta</label>
+        </div>
+      </div>
+
+      <button class="flt__clear" type="button" id="flt-clear-{{ section.id }}">Limpiar filtros</button>
+    </aside>
+
+    {% if col %}
+      {% paginate col.products by max_render %}
+      <div class="cgrid__content">
+        <div class="cgrid__grid" data-grid="{{ section.id }}" role="list">
+
+{% if request.design_mode %}
+<pre style="font-size:12px">
+image raw: {{ ads_refs[0].image }}
+image value: {{ ads_refs[0].image.value }}
+image url: {{ ads_refs[0].image.value.url }}
+</pre>
+{% endif %}
+
+
+
+
+
+
+
+         {% for product in col.products %}
+{%- assign rem = forloop.index0 | modulo: ads_every -%}
+{%- if ads_refs and ads_refs.size > 0 and forloop.index0 > 0 and rem == 0 -%}
+
+  {%- assign ad_index = forloop.index0 | divided_by: ads_every | minus: 1 -%}
+  {%- if ad_index >= ads_refs.size -%}
+    {%- assign ad_index = ad_index | modulo: ads_refs.size -%}
+  {%- endif -%}
+
+{%- assign ad = ads_refs[ad_index] -%}
+{%- assign ad_image = ad.image.value -%}
+{%- assign ad_url   = ad.url -%}
+{%- assign ad_after = forloop.index0 -%}
+
+{% if ad_image and ad_image.url %}
+<article
+  class="cgrid__card cgrid__card--ad"
+  data-ad="1"
+  data-after="{{ ad_after }}"
+>
+  {% if ad_url != blank %}
+    <a href="{{ ad_url }}" class="cgrid__link" aria-label="Publicidad">
+  {% else %}
+    <div class="cgrid__link" aria-label="Publicidad">
+  {% endif %}
+
+    <div class="cgrid__media cgrid__media--ad">
+      <img
+        src="{{ ad_image.url }}"
+        alt="Publicidad"
+        loading="lazy"
+        class="cgrid__img cgrid__img--ad"
+      >
+    </div>
+
+  {% if ad_url != blank %}
+    </a>
+  {% else %}
+    </div>
+  {% endif %}
+</article>
+{% endif %}
+
+
+
+
+
+{%- endif -%}
+
+
+
+
+
+
+
+            {%- assign v = product.selected_or_first_available_variant -%}
+            {%- assign price_num = v.price | divided_by: 100.0 -%}
+            {%- assign compare_num = v.compare_at_price | default: 0 | divided_by: 100.0 -%}
+            {%- assign is_sale = false -%}{% if compare_num > price_num %}{% assign is_sale = true %}{% endif %}
+            {%- assign price_bucket = 'gt50' -%}
+            {%- if price_num < 10 %}{% assign price_bucket = 'lt10' %}
+            {% elsif price_num >= 10 and price_num <= 30 %}{% assign price_bucket = '10to30' %}
+            {% elsif price_num > 30 and price_num <= 50 %}{% assign price_bucket = '30to50' %}{% endif %}
+            {%- assign availability = 0 -%}{% unless v.available %}{% assign availability = 1 %}{% endunless %}
+
+{%- assign v = product.selected_or_first_available_variant -%}
+{%- assign price_cents   = v.price -%}
+{%- assign compare_cents = v.compare_at_price | default: 0 -%}
+
+{%- assign auto_raw = product.metafields[auto_badge_ns][auto_badge_key] -%}
+{%- assign auto_pct_num = auto_raw | default: 0 | replace: ',', '.' | plus: 0 -%}
+
+{%- assign promo_badge = product.metafields.custom.promo_badge.value | default: product.metafields.custom.promo_badge -%}
+{%- assign promo_badge_desc = product.metafields.custom.promo_badge_desc.value | default: product.metafields.custom.promo_badge_desc -%}
+
+{%- if auto_pct_num > 0 -%}
+  {%- assign factor_pct  = 100 | minus: auto_pct_num -%}
+  {%- assign now_cents    = price_cents | times: factor_pct | divided_by: 100 -%}
+  {%- assign before_cents = price_cents -%}
+{%- elsif compare_cents > price_cents and compare_cents > 0 -%}
+  {%- assign now_cents    = price_cents -%}
+  {%- assign before_cents = compare_cents -%}
+{%- else -%}
+  {%- assign now_cents    = price_cents -%}
+  {%- assign before_cents = 0 -%}
+{%- endif -%}
+
+{%- assign pct_save = 0 -%}
+{%- if before_cents > 0 and before_cents > now_cents -%}
+  {%- assign diff_cents = before_cents | minus: now_cents -%}
+  {%- assign pct_times_100 = diff_cents | times: 100 -%}
+  {%- assign pct_save = pct_times_100 | divided_by: before_cents | round -%}
+{%- endif -%}
+
+
+{%- assign badge_text = '' -%}
+{%- if auto_pct_num > 0 -%}
+  {%- assign badge_text = auto_pct_num | round | append: '% OFF' -%}
+{%- elsif pct_save > 0 -%}
+  {%- assign badge_text = pct_save | append: '% OFF' -%}
+{%- elsif promo_badge != blank -%}
+  {%- assign badge_text = promo_badge -%}
+{%- endif -%}
+
+{%- assign price_num   = now_cents | divided_by: 100.0 -%}
+{%- assign bucket = 'gt50' -%}
+{%- if price_num < 10 -%}{% assign bucket = 'lt10' %}
+{%- elsif price_num >= 10 and price_num <= 30 -%}{% assign bucket = '10to30' %}
+{%- elsif price_num > 30 and price_num <= 50 -%}{% assign bucket = '30to50' %}{% endif -%}
+{%- assign is_sale = false -%}{% if before_cents > now_cents and before_cents > 0 %}{% assign is_sale = true %}{% endif -%}
+{%- assign availability = 0 -%}{% unless v.available %}{% assign availability = 1 %}{% endunless -%}
+
+<article class="cgrid__card"
+  data-product="1"
+  data-type="{{ product.type | escape }}"
+  data-vendor="{{ product.vendor | escape }}"
+  data-price="{{ price_num }}"
+  data-price-bucket="{{ bucket }}"
+  data-onsale="{{ is_sale }}"
+  data-available="{{ availability }}"
+  data-created="{{ product.created_at | date: '%s' }}"
+  role="listitem">
+
+  <a class="cgrid__link" href="{{ product.url }}" aria-label="{{ product.title | escape }}">
+{%- assign has_second = false -%}
+{%- if product.images and product.images.size > 1 -%}
+  {%- assign has_second = true -%}
+{%- endif -%}
+    <div class="cgrid__media{% if has_second %} has-second{% endif %}">
+      {%- if badge_text != blank -%}
+        <span class="cgrid__badge" {% if promo_badge_desc != blank %}title="{{ promo_badge_desc | escape }}"{% endif %}>
+          {{ badge_text }}
+        </span>
+      {%- endif -%}
+
+      {%- if product.featured_image -%}
+        {{ product.featured_image | image_url: width: 700 | image_tag:
+           loading: 'lazy', class: 'cgrid__img cgrid__img--primary', alt: product.featured_image.alt | default: product.title }}
+        {%- if has_second -%}
+          {{ product.images[1] | image_url: width: 700 | image_tag:
+             loading: 'lazy', class: 'cgrid__img cgrid__img--secondary', alt: product.images[1].alt | default: product.title }}
+        {%- endif -%}
+      {%- else -%}
+        <div class="cgrid__ph"></div>
+      {%- endif -%}
+    </div>
+
+    <div class="cgrid__body">
+      <div class="cgrid__brand">{{ product.vendor }}</div>
+      <h3 class="cgrid__title">{{ product.title }}</h3>
+      <div class="cgrid__price">
+        {%- if before_cents > now_cents and before_cents > 0 -%}
+          <span class="cgrid__price-compare">{{ before_cents | money }}</span>
+        {%- endif -%}
+        <span class="cgrid__price-current">{{ now_cents | money }}</span>
+      </div>
+    </div>
+  </a>
+</article>
+
+
+          {% endfor %}
+        </div>
+
+        <!-- Footer -->
+        <div class="cgrid__footer">
+          <div class="cgrid__count" id="count-{{ section.id }}"></div>
+          {% if show_load_more %}
+  <button
+    class="load-more-btn load-more-btn--primary"
+    id="load-more-{{ section.id }}"
+  >
+    Ver más productos
+    <span class="load-more-icon">↓</span>
+  </button>
+{% endif %}
+
+
+
+        </div>
+      </div>
+      {% endpaginate %}
+    {% else %}
+      {% if request.design_mode %}<div class="cgrid__hint">Selecciona una colección en la configuración.</div>{% endif %}
+    {% endif %}
+  </div>
+
+  <!-- Drawer Mobile -->
+  <div class="filters-drawer" id="drawer-{{ section.id }}" aria-hidden="true">
+    <div class="filters-drawer__panel" role="dialog" aria-label="Filtrar y ordenar">
+      <div class="filters-drawer__header">
+        <span>Filtrar & Ordenar</span>
+        <button class="filters-drawer__close" type="button" id="drawer-close-{{ section.id }}" aria-label="Cerrar">×</button>
+      </div>
+      <div class="filters-drawer__content">
+        <div class="drawer-groups" id="drawer-groups-{{ section.id }}"></div>
+      </div>
+      <div class="filters-drawer__footer">
+        <button class="filters-drawer__clear" type="button" id="drawer-clear-{{ section.id }}">Limpiar todo</button>
+        <button class="filters-drawer__apply" type="button" id="drawer-apply-{{ section.id }}">Mostrar resultados</button>
+      </div>
+    </div>
+    <div class="filters-drawer__overlay" id="drawer-overlay-{{ section.id }}"></div>
+  </div>
+</section>
+
+{% schema %}
+{
+  "name": "Colección 3xN",
+  "settings": [
+    { "type": "text", "id": "heading", "label": "Título (fallback)", "default": "Explora la colección" },
+    { "type": "richtext", "id": "subheading", "label": "Subtítulo (fallback)", "default": "<p>Filtra por categoría, precio, marca o promos.</p>" },
+    { "type": "collection", "id": "collection", "label": "Colección (opcional)" },
+
+    { "type": "header", "content": "Carga progresiva" },
+    { "type": "range", "id": "batch_size", "label": "Tamaño del lote (3xN)", "min": 15, "max": 90, "step": 15, "default": 45 },
+    { "type": "range", "id": "max_render", "label": "Productos máximos a renderizar", "min": 60, "max": 600, "step": 60, "default": 300 },
+
+    { "type": "header", "content": "Metafields opcionales" },
+    { "type": "text", "id": "auto_badge_namespace", "label": "Namespace auto %", "default": "custom" },
+    { "type": "text", "id": "auto_badge_key", "label": "Key auto %", "default": "auto_discount_percent" }
+  ],
+  "presets": [{ "name": "Colección 3xN" }]
+}
+{% endschema %}
+
+<style>
+.section-{{ section.id }}{
+  max-width:1280px;margin:32px auto;padding:0 16px;
+  font-family:'Poppins', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Arial;
+}
+
+/* Layout */
+.cgrid__wrap{display:grid;grid-template-columns:280px 1fr;gap:24px;align-items:start}
+.cgrid__header{grid-column:1/-1;display:flex;justify-content:space-between;gap:16px;margin-bottom:12px}
+.cgrid__h2{margin:0;font-weight:800;font-size:24px}
+.cgrid__sub{color:#475569}
+.cgrid__sort{margin-right:8px}
+.cgrid__sort-select{border:1px solid #e5e7eb;border-radius:8px;padding:8px 10px;font-family:'Poppins',sans-serif}
+.cgrid__filters-toggle{display:none;border:1px solid #e5e7eb;border-radius:10px;padding:10px 12px;background:#fff;margin-left:8px;font-family:'Poppins',sans-serif}
+
+@media(max-width:1024px){
+  .cgrid__wrap{grid-template-columns:1fr}
+  .cgrid__filters-toggle{display:inline-block}
+}
+
+/* Sidebar (sin sticky) */
+.cgrid__filters{
+  border:1px solid #e5e7eb;border-radius:12px;padding:14px;background:#fff;position:static;font-family:'Poppins',sans-serif;
+}
+.cgrid__filters *{font-family:'Poppins',sans-serif}
+.flt__group{border-bottom:1px solid #f1f5f9;padding:8px 0}
+.flt__group:last-child{border-bottom:none}
+
+/* Título con chevron */
+.flt__title{
+  width:100%;text-align:left;font-weight:700;background:none;border:none;padding:8px 0;cursor:pointer;position:relative;
+}
+.flt__title::after{
+  content:"▾";position:absolute;right:0;top:50%;transform:translateY(-50%) rotate(-90deg);font-size:12px;color:#111;
+}
+.flt__title.is-open::after{transform:translateY(-50%) rotate(0deg);}
+.flt__group.is-hidden{display:none}
+.flt__body{display:none;flex-direction:column;gap:6px;padding:4px 0}
+.flt__body.is-open{display:flex}
+.flt__body label{display:flex;gap:8px;align-items:center;font-size:14px}
+.flt__clear{margin-top:10px;border:1px solid #e5e7eb;border-radius:10px;padding:8px 12px;background:#fff;cursor:pointer}
+
+/* Grid 3xN */
+.cgrid__content{grid-column:2}
+.cgrid__grid{display:grid;gap:16px;grid-template-columns:repeat(3,1fr)}
+.cgrid__card{background:#fff;border:1px solid #f1f5f9;border-radius:14px;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.06);transition:transform .2s,box-shadow .2s}
+.cgrid__card:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(0,0,0,.10)}
+.cgrid__link{text-decoration:none;color:inherit;display:block}
+.cgrid__media{position:relative;width:100%;aspect-ratio:1/1;background:#fff}
+.cgrid__img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.cgrid__ph{width:100%;height:100%;background:#f8fafc}
+.cgrid__badge{position:absolute;top:10px;left:10px;background:#FF1051;color:#fff;font-weight:800;border-radius:999px;padding:6px 10px;font-size:12px}
+.cgrid__body{padding:10px 12px}
+.cgrid__brand{font-size:12px;color:#64748b;font-weight:700;text-transform:uppercase}
+.cgrid__title{font-size:14px;margin:6px 0 4px;font-weight:400;line-height:1.25}
+.cgrid__price{display:flex;align-items:baseline;gap:8px}
+.cgrid__price-compare{text-decoration:line-through;color:#94a3b8;font-weight:600}
+.cgrid__price-current{font-weight:800}
+
+/* Footer + botón ghost */
+.cgrid__footer{display:flex;flex-direction:column;align-items:center;gap:10px;margin:24px 0 8px}
+.cgrid__count{font-size:12px;color:#64748b}
+.load-more-btn{background:none;border:none;cursor:pointer;font-weight:600;font-family:'Poppins',sans-serif}
+.load-more-btn--ghost{color:#111;text-decoration:none}
+.load-more-btn--ghost:hover{text-decoration:underline}
+
+/* Mobile grid 2 cols */
+@media(max-width:1024px){
+  .cgrid__content{grid-column:auto}
+  .cgrid__grid{grid-template-columns:repeat(2,1fr)}
+  .cgrid__filters{display:none}
+}
+
+/* Drawer Mobile estilo Sephora */
+.filters-drawer{position:fixed;inset:0;display:none;z-index:9999}
+.filters-drawer.is-open{display:block}
+.filters-drawer__overlay{position:absolute;inset:0;background:rgba(0,0,0,.4)}
+.filters-drawer__panel{
+  position:absolute;left:0;right:0;bottom:0;height:85vh;max-height:680px;background:#fff;border-top-left-radius:16px;border-top-right-radius:16px;
+  display:flex;flex-direction:column;transform:translateY(100%);transition:transform .25s ease;
+}
+.filters-drawer.is-open .filters-drawer__panel{transform:translateY(0)}
+.filters-drawer__header{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid #eee;font-weight:700}
+.filters-drawer__close{background:none;border:none;font-size:22px;cursor:pointer}
+.filters-drawer__content{flex:1;overflow:auto;padding:8px 16px}
+.filters-drawer__footer{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:12px 16px;border-top:1px solid #eee;background:#fff}
+.filters-drawer__clear{background:none;border:none;text-decoration:underline;cursor:pointer}
+.filters-drawer__apply{flex:1;border:none;border-radius:999px;padding:12px 16px;background:#111;color:#fff;font-weight:700;cursor:pointer}
+
+/* ====== HEADER MOBILE COMO IMAGEN 2 ====== */
+@media (max-width: 1024px) {
+  /* El header pasa a grid con áreas */
+  .section-{{ section.id }} .cgrid__header {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      "title filters"
+      "sub   filters"
+      "sort  sort";
+    gap: 8px 12px;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+
+  /* Título y subtítulo a la izquierda */
+  .section-{{ section.id }} .cgrid__head-left { grid-area: title; }
+  .section-{{ section.id }} .cgrid__head-left .cgrid__h2 { margin: 0; }
+  .section-{{ section.id }} .cgrid__sub { grid-area: sub; color: #475569; }
+
+  /* Botón Filtros arriba a la derecha como pill */
+  .section-{{ section.id }} .cgrid__filters-toggle {
+    grid-area: filters;
+    display: inline-flex;              /* en mobile sí se muestra */
+    justify-self: end;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 12px;
+    border: 1px solid #e5e7eb;
+    border-radius: 999px;
+    background: #fff;
+    font-weight: 600;
+  }
+
+  /* Bloque Ordenar por abajo, 100% ancho */
+  .section-{{ section.id }} .cgrid__head-right {
+    grid-area: sort;
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  .section-{{ section.id }} .cgrid__sort {
+    margin: 0;               /* limpio márgenes */
+    font-weight: 600;
+  }
+  .section-{{ section.id }} .cgrid__sort-select {
+    width: 100%;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-family: 'Poppins', sans-serif;
+  }
+}
+
+/* Mantén oculto el sidebar en mobile (ya lo tenías) */
+@media (max-width: 1024px){
+  .section-{{ section.id }} .cgrid__filters{ display:none; }
+}
+
+/* ====== HEADER MOBILE FIX ====== */
+@media (max-width:1024px){
+  /* Grid del header como la maqueta (título/sub a la izq, Filtros a la der; sort abajo 100%) */
+  .section-{{ section.id }} .cgrid__header{
+    display:grid;
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      "title   filters"
+      "sub     filters"
+      "sort    sort";
+    gap:8px 12px;
+    align-items:center;
+  }
+
+  .section-{{ section.id }} .cgrid__head-left{ grid-area:title; }
+  .section-{{ section.id }} .cgrid__sub{ grid-area:sub; color:#475569; }
+
+  /* Botón Filtros arriba derecha tipo pill */
+  .section-{{ section.id }} .cgrid__filters-toggle{
+    grid-area:filters;
+    display:inline-flex;      /* en mobile sí se muestra */
+    align-items:center;
+    justify-self:end;
+    padding:8px 12px;
+    border:1px solid #e5e7eb;
+    border-radius:999px;
+    background:#fff;
+    font-weight:600;
+    line-height:1;
+    height:auto;
+  }
+
+  /* Bloque Sort ocupa el ancho completo, solo el SELECT visible */
+  .section-{{ section.id }} .cgrid__head-right{
+    grid-area:sort;
+    display:block;
+  }
+
+  /* Ocultamos el label visualmente (accesible para screen readers) */
+  .section-{{ section.id }} .cgrid__sort{
+    position:absolute !important;
+    width:1px; height:1px; padding:0; margin:-1px;
+    overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+  }
+
+  .section-{{ section.id }} .cgrid__sort-select{
+    display:block;
+    width:100%;
+    padding:10px 12px;
+    border:1px solid #e5e7eb;
+    border-radius:12px;
+    box-shadow:none;                 /* quita el glow grueso del sistema */
+    font-family:'Poppins', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Arial;
+  }
+}
+
+/* ====== DRAWER MÓVIL EN POPPINS ====== */
+.filters-drawer,
+.filters-drawer *{
+  font-family:'Poppins', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Arial !important;
+}
+
+/* Detalles de jerarquía tipográfica del drawer */
+.filters-drawer__header{
+  font-weight:700;
+}
+.filters-drawer__footer .filters-drawer__apply{
+  font-weight:700;
+  border-radius:999px;
+}
+.filters-drawer__clear{
+  text-decoration:underline;
+}
+
+/* Opcional: títulos de grupos más marcados */
+.filters-drawer .flt__title{
+  font-weight:700;
+}
+
+/* ===== Overrides Mobile: label visible + espaciado ===== */
+@media (max-width:1024px){
+  /* Header sigue en grid como lo tienes */
+  .section-{{ section.id }} .cgrid__header{
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      "title   filters"
+      "sub     filters"
+      "sort    sort";
+    gap: 10px 14px; /* un poco más de aire general */
+  }
+
+  /* Bloque del select ocupa la fila 'sort' y crea separación interna */
+  .section-{{ section.id }} .cgrid__head-right{
+    grid-area: sort;
+    display: grid;
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto;
+    row-gap: 6px; /* espacio entre label y select */
+  }
+
+  /* Volvemos a MOSTRAR el label (estaba oculto visualmente) */
+  .section-{{ section.id }} .cgrid__sort{
+    position: static !important;
+    width: auto; height: auto; margin: 0;
+    overflow: visible; clip: auto; white-space: normal; border: 0;
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    color: #64748b; /* gris suave */
+    line-height: 1.2;
+  }
+
+  /* Select a ancho completo con borde suave */
+  .section-{{ section.id }} .cgrid__sort-select{
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    box-shadow: none;
+    font-family: 'Poppins', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Arial;
+  }
+
+  /* Botón Filtros arriba derecha, con espacio respecto al select */
+  .section-{{ section.id }} .cgrid__filters-toggle{
+    grid-area: filters;
+    display: inline-flex;
+    align-items: center;
+    justify-self: end;
+    padding: 8px 12px;
+    border: 1px solid #e5e7eb;
+    border-radius: 999px;
+    background: #fff;
+    font-weight: 600;
+    line-height: 1;
+    /* separación vertical respecto al bloque de sort */
+    margin-top: 6px; /* súbelo a 8–12px si quieres más aire */
+  }
+}
+
+/* Todo el drawer en Poppins (ya aplicado, lo dejo aquí por claridad) */
+.filters-drawer,
+.filters-drawer *{
+  font-family:'Poppins', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Arial !important;
+}
+
+/* ===== MOBILE OVERRIDES: Filtros a la IZQ + Ordenar negro y alineado ===== */
+@media (max-width:1024px){
+  /* Reordeno el header a 1 columna:
+     Título → Subtítulo → Filtros → Ordenar por */
+  .section-{{ section.id }} .cgrid__header{
+    display:grid;
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      "title"
+      "sub"
+      "filters"
+      "sort";
+    gap: 10px;
+    align-items: start;
+  }
+
+  .section-{{ section.id }} .cgrid__head-left{ grid-area: title; }
+  .section-{{ section.id }} .cgrid__sub{ grid-area: sub; color:#475569; }
+
+  /* Botón Filtros a la IZQUIERDA en su propia fila */
+  .section-{{ section.id }} .cgrid__filters-toggle{
+    grid-area: filters;
+    display:inline-flex;
+    align-items:center;
+    justify-self: start !important;   /* fuerza a la izquierda */
+    padding:8px 12px;
+    border:1px solid #e5e7eb;
+    border-radius:999px;
+    background:#fff;
+    font-weight:600;
+    margin: 2px 0 2px 0;              /* ligero respiro */
+  }
+
+  /* Bloque Ordenar por debajo, 100% ancho */
+  .section-{{ section.id }} .cgrid__head-right{
+    grid-area: sort;
+    display:grid;
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto;
+    row-gap: 6px;                      /* espacio label/select */
+  }
+
+  /* Label visible, negro y alineado a la izq */
+  .section-{{ section.id }} .cgrid__sort{
+    position: static !important;
+    width:auto; height:auto; margin:0;
+    overflow:visible; clip:auto; white-space:normal; border:0;
+    display:block;
+    font-size:13px;
+    font-weight:700;
+    color:#111;                        /* negro */
+    line-height:1.15;
+  }
+
+  /* Select full width, sin glow */
+  .section-{{ section.id }} .cgrid__sort-select{
+    width:100%;
+    padding:10px 12px;
+    border:1px solid #e5e7eb;
+    border-radius:12px;
+    box-shadow:none;
+    font-family:'Poppins', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Arial;
+  }
+}
+
+/* Drawer 100% Poppins (por si otro CSS lo pisa) */
+.filters-drawer, .filters-drawer *{
+  font-family:'Poppins', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Arial !important;
+}
+
+/* ✅ MOBILE LAYOUT FINAL: todo alineado a la izquierda */
+@media (max-width:1024px){
+
+  /* Header en una sola columna, orden vertical */
+  .section-{{ section.id }} .cgrid__header{
+    display: grid;
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      "title"
+      "sub"
+      "sort"
+      "filters";
+    gap: 10px;
+    align-items: start;
+    margin-bottom: 16px;
+  }
+
+  .section-{{ section.id }} .cgrid__head-left { 
+    grid-area: title; 
+    justify-self: start;
+  }
+
+  .section-{{ section.id }} .cgrid__sub{ 
+    grid-area: sub; 
+    justify-self: start;
+    color: #475569;
+  }
+
+  /* Ordenar por arriba y completo */
+  .section-{{ section.id }} .cgrid__head-right{
+    grid-area: sort;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    row-gap: 4px;
+    justify-self: start;
+    width: 100%;
+  }
+
+  .section-{{ section.id }} .cgrid__sort{
+    font-size: 13px;
+    font-weight: 700;
+    color: #111;
+    margin: 0;
+    display: block;
+  }
+
+  .section-{{ section.id }} .cgrid__sort-select{
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1px solid #e5e7eb;
+    font-family: 'Poppins', sans-serif;
+  }
+
+  /* Filtros a la IZQUIERDA */
+  .section-{{ section.id }} .cgrid__filters-toggle{
+    grid-area: filters;
+    justify-self: start !important; /* fuerza la alineación izquierda */
+    display: inline-flex;
+    align-items: center;
+    padding: 8px 14px;
+    border-radius: 999px;
+    border: 1px solid #e5e7eb;
+    background: #fff;
+    font-weight: 600;
+    height: auto;
+    margin-top: 4px;
+  }
+}
+
+
+/* ===== iOS-SAFE SELECT: mismo look en iPhone ===== */
+.section-{{ section.id }} .cgrid__sort-select{
+  -webkit-appearance: none;   /* quita UI nativa iOS */
+  appearance: none;
+  background-color: #fff;     /* evita el gris de iOS */
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  padding: 10px 36px 10px 12px;  /* espacio para la flecha */
+  line-height: 1.3;
+  min-height: 44px;              /* target táctil cómodo */
+  box-shadow: none;              /* sin inner-shadow iOS */
+  color: #111;                   /* texto negro */
+  font-family: 'Poppins', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Arial;
+}
+
+/* Nuestra flecha (reemplaza la azul de iOS) */
+.section-{{ section.id }} .cgrid__sort-select{
+  background-image: url("data:image/svg+xml;utf8,\
+  <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none'>\
+    <path d='M6 8l4 4 4-4' stroke='%23111' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/>\
+  </svg>");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 14px 14px;
+}
+
+/* Opciones con tipografía/color consistente */
+.section-{{ section.id }} .cgrid__sort-select option{
+  font-family: 'Poppins', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Arial;
+  color: #111;
+}
+
+/* Estado focus accesible y neutro en iOS */
+.section-{{ section.id }} .cgrid__sort-select:focus{
+  outline: 2px solid #111;
+  outline-offset: 2px;
+}
+
+/* Hack suave para iOS: asegura que no vuelva a inyectar sombras/gradientes */
+@supports (-webkit-touch-callout: none){
+  .section-{{ section.id }} .cgrid__sort-select{
+    box-shadow: none !important;
+    background-color: #fff !important;
+  }
+}
+
+/* Hover: mostrar segunda imagen si existe */
+.section-{{ section.id }} .cgrid__media { position: relative; }
+.section-{{ section.id }} .cgrid__img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; transition: opacity .25s ease; }
+.section-{{ section.id }} .cgrid__img--primary { z-index:1; opacity:1; }
+.section-{{ section.id }} .cgrid__img--secondary { z-index:1; opacity:0; }
+
+/* Badge siempre por delante de las imágenes */
+.section-{{ section.id }} .cgrid__badge {
+  position:absolute; top:10px; left:10px;
+  z-index:5; pointer-events:none;
+  background:#111; color:#fff; font-weight:800;
+  border-radius:999px; padding:6px 10px; font-size:12px; letter-spacing:.2px; text-transform:uppercase;
+}
+
+/* Precios */
+.section-{{ section.id }} .cgrid__price-compare{
+  text-decoration:line-through; color:#94a3b8; font-weight:600;
+}
+.section-{{ section.id }} .cgrid__price-current{
+  font-weight:800; color:#111;
+}
+
+/* Base */
+.section-{{ section.id }} .cgrid__media { position: relative; }
+.section-{{ section.id }} .cgrid__img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; transition: opacity .25s ease; }
+.section-{{ section.id }} .cgrid__img--primary { z-index:1; opacity:1; }
+.section-{{ section.id }} .cgrid__img--secondary { z-index:1; opacity:0; }
+
+/* Solo si hay segunda imagen */
+.section-{{ section.id }} .cgrid__media.has-second:hover .cgrid__img--primary { opacity:0; }
+.section-{{ section.id }} .cgrid__media.has-second:hover .cgrid__img--secondary { opacity:1; }
+
+/* Badge por delante */
+.section-{{ section.id }} .cgrid__badge { z-index:5; pointer-events:none; }
+
+/* ✅ Opcional: por si dejas el bloque global, “blinda” los que NO tienen segunda imagen */
+.section-{{ section.id }} .cgrid__media:not(.has-second):hover .cgrid__img--primary { opacity:1; }
+.section-{{ section.id }} .cgrid__media:not(.has-second):hover .cgrid__img--secondary { opacity:0; }
+/* --- Ads dentro del grid --- */
+.cgrid__card--ad { 
+  background:#fff;
+  border:1px solid #f1f5f9;
+  border-radius:14px;
+  overflow:hidden;
+  box-shadow:0 2px 10px rgba(0,0,0,.06);
+  transition:transform .2s, box-shadow .2s;
+}
+.cgrid__card--ad:hover{ transform:translateY(-2px); box-shadow:0 6px 16px rgba(0,0,0,.10); }
+
+.cgrid__media--ad{ position:relative; width:100%; aspect-ratio:1/1; background:#fff; }
+.cgrid__img--ad{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; } /* usa cover para que sea full-bleed tipo Sephora */
+
+@media(max-width:1024px){
+  /* En mobile mantén el feed 3xN solo-imagen; el ad ya es solo imagen */
+  .cgrid__card--ad{ border-radius:8px; }
+}
+
+/* ===== Ajustes visuales del banner publicitario ===== */
+.cgrid__card--ad {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+
+.cgrid__media--ad {
+  position: relative;
+  width: 100%;
+  padding-top: 125%; /* mismo ratio que productos */
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.cgrid__img--ad {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover; /* que rellene bien */
+  border-radius: 10px;
+  transition: transform 0.3s ease-in-out;
+}
+
+.cgrid__card--ad:hover .cgrid__img--ad {
+  transform: scale(1.03);
+}
+
+.cgrid__card--ad .cgrid__ph {
+  background-color: #f5f5f5;
+  border-radius: 10px;
+}
+
+.cgrid__card--ad a {
+  display: block;
+  text-decoration: none;
+  color: inherit;
+}
+
+.cgrid__card--ad .cgrid__label {
+  display: none;
+}
+
+/* === LOAD MORE – BOTÓN DESTACADO === */
+.load-more-btn--primary{
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+
+  padding: 14px 26px;
+  border-radius: 999px;
+
+  border: 2px solid #111;
+  background: #fff;
+  color: #111;
+
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: .2px;
+
+  cursor: pointer;
+  transition: all .2s ease;
+}
+
+.load-more-btn--primary:hover{
+  background: #111;
+  color: #fff;
+  transform: translateY(-1px);
+}
+
+.load-more-btn--primary:active{
+  transform: translateY(0);
+}
+
+.load-more-icon{
+  font-size: 16px;
+  transition: transform .2s ease;
+}
+
+.load-more-btn--primary:hover .load-more-icon{
+  transform: translateY(2px);
+}
+.cgrid__footer{
+  margin-bottom: 48px; /* más aire antes del newsletter */
+}
+
+.cgrid__card--ad{
+  grid-column: span 3;
+}
+
+@media(max-width:1024px){
+  .cgrid__card--ad{
+    grid-column: span 2;
+  }
+}
+
+
+</style>
+
+<script>
+(function(){
+  const sec = document.querySelector('.section-{{ section.id }}');
+  if(!sec) return;
+
+  const grid = sec.querySelector('[data-grid]');
+  const sortSel = sec.querySelector('#sort-{{ section.id }}');
+  const clearBtn = sec.querySelector('#flt-clear-{{ section.id }}');
+  const countEl = sec.querySelector('#count-{{ section.id }}');
+  const loadMoreBtn = sec.querySelector('#load-more-{{ section.id }}');
+
+  const batch = parseInt(sec.dataset.batch || '45', 10);
+ let allCards = Array.from(grid.querySelectorAll('.cgrid__card[data-product="1"]'));
+const adCards = Array.from(grid.querySelectorAll('.cgrid__card[data-ad="1"]'));
+
+
+  let loaded = batch;
+
+  /* Build filter options (desde productos ya renderizados) */
+  const types = new Set(), vendors = new Set(); let hasPromo = false;
+  allCards.forEach(c=>{
+    if(c.dataset.type) types.add(c.dataset.type);
+    if(c.dataset.vendor) vendors.add(c.dataset.vendor);
+    if(c.dataset.onsale === 'true') hasPromo = true;
+  });
+
+  const renderOptions = (root, set) => {
+    if(!root) return;
+    if(set.size===0){ root.closest('.flt__group')?.classList.add('is-hidden'); return; }
+    [...set].sort((a,b)=>a.localeCompare(b)).forEach(txt=>{
+      const label = document.createElement('label');
+      label.innerHTML = `<input type="checkbox" value="${txt.replace(/"/g,'&quot;')}"> ${txt}`;
+      root.appendChild(label);
+    });
+  };
+  renderOptions(sec.querySelector('#flt-type-{{ section.id }}'), types);
+  renderOptions(sec.querySelector('#flt-vendor-{{ section.id }}'), vendors);
+  if(!hasPromo) sec.querySelector('[data-filter-group="promo"]')?.classList.add('is-hidden');
+
+  /* Accordion: cerrados + chevron activo */
+  sec.querySelectorAll('[data-acc]').forEach(btn=>{
+    const body = btn.nextElementSibling;
+    body?.classList.remove('is-open');
+    btn.classList.remove('is-open');
+    btn.addEventListener('click', ()=>{
+      body?.classList.toggle('is-open');
+      btn.classList.toggle('is-open');
+    });
+  });
+
+  /* Helpers */
+  const checked = sel => Array.from(sec.querySelectorAll(`${sel} input:checked`)).map(x=>x.value);
+
+  function applyFilters(){
+    const selTypes = checked('[data-filter-group="type"]');
+    const selVendors = checked('[data-filter-group="vendor"]');
+    const selPrice = checked('[data-filter-group="price"]');
+    const promoOn = sec.querySelector('[data-filter-group="promo"] input:checked')?.value === 'on-sale';
+
+    allCards.forEach(card=>{
+      let vis = true;
+      if(selTypes.length) vis = selTypes.includes(card.dataset.type);
+      if(vis && selVendors.length) vis = selVendors.includes(card.dataset.vendor);
+      if(vis && selPrice.length) vis = selPrice.includes(card.dataset.priceBucket);
+      if(vis && promoOn) vis = card.dataset.onsale === 'true';
+      card.dataset.filtered = vis ? '1' : '0';
+    });
+  }
+
+  function applySort(){
+    const val = sortSel.value;
+    const visible = allCards.filter(c => c.dataset.filtered !== '0');
+    const num = (el, key) => parseFloat(el.dataset[key] || '0');
+
+    visible.sort((a,b)=>{
+      let cmp = 0;
+      if(val === 'price-asc') cmp = num(a,'price') - num(b,'price');
+      else if(val === 'price-desc') cmp = num(b,'price') - num(a,'price');
+      else if(val === 'newest') cmp = parseInt(b.dataset.created) - parseInt(a.dataset.created);
+      else if(val === 'rating') cmp = (parseFloat(b.dataset.rating||'0')) - (parseFloat(a.dataset.rating||'0'));
+      else cmp = 0;
+      if(cmp===0) cmp = parseInt(a.dataset.available) - parseInt(b.dataset.available);
+      return cmp;
+    });
+
+    const frag = document.createDocumentFragment();
+    visible.forEach(c=>frag.appendChild(c));
+    grid.appendChild(frag);
+    visible.filter(c=>c.dataset.available==='1').forEach(c=>grid.appendChild(c));
+  }
+
+function updateCount(){
+  const totalVisible = allCards.filter(c => c.dataset.filtered !== '0').length;
+  const showing = Math.min(loaded, totalVisible);
+
+  countEl.textContent = `${showing} de ${totalVisible} productos`;
+
+  // 🔴 CLAVE: si no hay MÁS productos que mostrar, se oculta
+  if (totalVisible <= batch || showing >= totalVisible) {
+    loadMoreBtn.hidden = true;
+  } else {
+    loadMoreBtn.hidden = false;
+  }
+}
+
+
+function showSlice(){
+  const visible = allCards.filter(c => c.dataset.filtered !== '0');
+  let shown = 0;
+  visible.forEach(c=>{
+    if(shown < loaded){ c.hidden = false; shown++; }
+    else c.hidden = true;
+  });
+  allCards.filter(c => c.dataset.filtered === '0').forEach(c=> c.hidden = true);
+
+  // Mostrar/ocultar ads según cuántos productos ya están visibles
+  adCards.forEach(ad=>{
+    const after = parseInt(ad.dataset.after || '0', 10); // p.ej. 4, 8, 12...
+    ad.hidden = shown <= after ? true : false;
+  });
+
+  updateCount();
+}
+
+
+  function refresh(){
+    applyFilters();
+    applySort();
+    loaded = batch;
+    showSlice();
+  }
+
+  /* Init */
+  allCards.forEach(c => { c.dataset.filtered = '1'; });
+  refresh();
+
+  /* Listeners desktop */
+  sortSel.addEventListener('change', refresh);
+  clearBtn.addEventListener('click', ()=>{
+    sec.querySelectorAll('.cgrid__filters input[type="checkbox"]').forEach(i=> i.checked = false);
+    refresh();
+  });
+  sec.querySelectorAll('.cgrid__filters input[type="checkbox"]').forEach(i=> i.addEventListener('change', refresh));
+  loadMoreBtn.addEventListener('click', ()=>{ loaded += batch; showSlice(); });
+
+  /* Drawer Mobile */
+  const toggleBtn = sec.querySelector('#flt-toggle-{{ section.id }}');
+  const drawer = sec.querySelector('#drawer-{{ section.id }}');
+  const drawerClose = sec.querySelector('#drawer-close-{{ section.id }}');
+  const drawerOverlay = sec.querySelector('#drawer-overlay-{{ section.id }}');
+  const drawerClear = sec.querySelector('#drawer-clear-{{ section.id }}');
+  const drawerApply = sec.querySelector('#drawer-apply-{{ section.id }}');
+  const drawerGroups = sec.querySelector('#drawer-groups-{{ section.id }}');
+
+  function buildDrawer(){
+    drawerGroups.innerHTML = '';
+    sec.querySelectorAll('.cgrid__filters .flt__group:not(.is-hidden)').forEach(group=>{
+      const clone = group.cloneNode(true);
+      clone.querySelector('.flt__body')?.classList.remove('is-open');
+      clone.querySelector('.flt__title')?.classList.remove('is-open');
+      drawerGroups.appendChild(clone);
+    });
+    drawerGroups.querySelectorAll('input[type="checkbox"]').forEach(inp=>{
+      inp.addEventListener('change', ()=>{
+        const grpSel = inp.closest('.flt__group').dataset.filterGroup;
+        const sb = sec.querySelector(`.cgrid__filters [data-filter-group="${grpSel}"] input[value="${CSS.escape(inp.value)}"]`);
+        if(sb) sb.checked = inp.checked;
+      });
+    });
+    drawerGroups.querySelectorAll('[data-acc]').forEach(btn=>{
+      const body = btn.nextElementSibling;
+      body?.classList.remove('is-open'); btn.classList.remove('is-open');
+      btn.addEventListener('click', ()=>{ body?.classList.toggle('is-open'); btn.classList.toggle('is-open'); });
+    });
+  }
+
+  function openDrawer(){ buildDrawer(); drawer.classList.add('is-open'); document.documentElement.style.overflow='hidden'; }
+  function closeDrawer(){ drawer.classList.remove('is-open'); document.documentElement.style.overflow=''; }
+
+  toggleBtn?.addEventListener('click', openDrawer);
+  drawerClose?.addEventListener('click', closeDrawer);
+  drawerOverlay?.addEventListener('click', closeDrawer);
+  drawerClear?.addEventListener('click', ()=>{
+    drawerGroups.querySelectorAll('input[type="checkbox"]').forEach(i=> i.checked=false);
+    sec.querySelectorAll('.cgrid__filters input[type="checkbox"]').forEach(i=> i.checked=false);
+  });
+  drawerApply?.addEventListener('click', ()=>{ closeDrawer(); refresh(); grid.scrollIntoView({behavior:'smooth'}); });
+})();
+</script>
+    

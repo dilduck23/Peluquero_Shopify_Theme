@@ -1,0 +1,342 @@
+{% comment %}
+  ** Barra Fija de Añadir al Carrito para Móviles **
+  - v5.0 FINAL - Con sincronización de stock en tiempo real.
+{% endcomment %}
+
+<div class="font-loader--hidden" style="display: none;">
+  {{ section.settings.button_font | font_face }}
+</div>
+
+{%- if product.available -%}
+  <div class="sticky-atc-mobile-wrapper">
+    <div class="sticky-atc-mobile__inner">
+      {%- form 'product', product, id: 'sticky-product-form-mobile', class: 'form', novalidate: 'novalidate' -%}
+        <input type="hidden" name="id" value="{{ product.selected_or_first_available_variant.id }}">
+        <button
+          type="submit"
+          name="add"
+          class="sticky-atc-mobile__button"
+          {% unless product.selected_or_first_available_variant.available %}disabled{% endunless %}
+        >
+          <span class="sticky-atc-mobile__button-text">
+            {%- if product.selected_or_first_available_variant.available -%}
+              {{ section.settings.button_text }}
+            {%- else -%}
+              {{ section.settings.button_text_sold_out }}
+            {%- endif -%}
+          </span>
+          <span class="sticky-atc-mobile__loader" style="display: none;"></span>
+        </button>
+      {%- endform -%}
+    </div>
+  </div>
+{%- endif -%}
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  const stickyForm = document.getElementById('sticky-product-form-mobile');
+  if (!stickyForm) return;
+
+  const stickyButton = stickyForm.querySelector('.sticky-atc-mobile__button');
+  const buttonText = stickyButton.querySelector('.sticky-atc-mobile__button-text');
+  const buttonLoader = stickyButton.querySelector('.sticky-atc-mobile__loader');
+  
+  const mainProductForm = document.querySelector('form[data-type="add-to-cart-form"]');
+  if (!mainProductForm) return;
+  
+ const mainSubmitButton =
+  mainProductForm.querySelector('[data-add-to-cart]') ||
+  mainProductForm.querySelector('button[type="submit"]');
+
+  if (!mainSubmitButton) return;
+
+  // --- FUNCIÓN PARA SINCRONIZAR ESTADO (HABILITADO/AGOTADO) ---
+  const syncStickyButtonState = () => {
+    const isMainButtonDisabled = mainSubmitButton.disabled;
+    stickyButton.disabled = isMainButtonDisabled;
+    
+    if (isMainButtonDisabled) {
+      buttonText.textContent = {{ section.settings.button_text_sold_out | json }};
+    } else {
+      buttonText.textContent = {{ section.settings.button_text | json }};
+    }
+  };
+
+  // --- OBSERVADOR PARA VIGILAR EL BOTÓN PRINCIPAL ---
+  // Este "espía" nos notificará inmediatamente si el botón principal cambia su atributo 'disabled'.
+  const observer = new MutationObserver((mutations) => {
+    mutations.forEach((mutation) => {
+      if (mutation.attributeName === 'disabled') {
+        syncStickyButtonState();
+      }
+    });
+  });
+
+  // Le decimos al observador que vigile el botón principal
+  observer.observe(mainSubmitButton, { attributes: true });
+
+  // Sincronización inicial al cargar la página
+  syncStickyButtonState();
+
+  // --- LÓGICA DE SUBMIT (AÑADIR AL CARRITO) ---
+  const setButtonLoading = (isLoading) => {
+    // ... (El resto del script no necesita cambios)
+    if (isLoading) {
+      buttonText.style.display = 'none';
+      buttonLoader.style.display = 'inline-block';
+      stickyButton.disabled = true;
+    } else {
+      buttonLoader.style.display = 'none';
+      buttonText.style.display = 'inline';
+      syncStickyButtonState(); // Al terminar, volvemos a sincronizar el estado
+    }
+  };
+
+stickyForm.addEventListener('submit', function(event) {
+  event.preventDefault();
+
+  const mainVariantInput = mainProductForm.querySelector('input[name="id"]');
+  if (!mainVariantInput) return;
+
+  setButtonLoading(true);
+
+  // Click REAL al botón principal (dispara onAddToCart + popup)
+  mainSubmitButton.click();
+
+  // fallback visual del loader
+  setTimeout(() => setButtonLoading(false), 4000);
+});
+
+
+// --- Mostrar/ocultar barra en función del botón principal visible ---
+const stickyWrapper = document.querySelector('.sticky-atc-mobile-wrapper');
+
+// Helper: ¿elemento visible en viewport?
+const isInViewport = (el) => {
+  if (!el) return false;
+  const r = el.getBoundingClientRect();
+  return r.top < window.innerHeight && r.bottom > 0;
+};
+
+
+// Estados que fuerzan ocultar (buscador/menú móvil)
+const isAnyOverlayOpen = () => {
+  return document.body.classList.contains('mobile-search-is-open') ||
+         document.body.classList.contains('mobile-nav-is-open');
+};
+
+// Actualiza visibilidad
+const updateStickyVisibility = () => {
+  const mainDisabled = mainSubmitButton.disabled;
+  const mainVisible  = isInViewport(mainSubmitButton);
+
+  if (mainDisabled || mainVisible || isAnyOverlayOpen()) {
+    stickyWrapper.classList.remove('is-visible');
+  } else {
+    stickyWrapper.classList.add('is-visible');
+  }
+};
+
+// Observa cambios del botón principal (p.ej., variante agotada)
+const attrObserver = new MutationObserver(updateStickyVisibility);
+attrObserver.observe(mainSubmitButton, { attributes: true, attributeFilter: ['disabled'] });
+
+// Recalcular en scroll/resize y al abrir/cerrar overlays
+['scroll','resize'].forEach(evt => window.addEventListener(evt, updateStickyVisibility));
+document.addEventListener('click', (e) => {
+  // botoncitos que abren/cerran overlays en tu header custom
+  if (e.target.closest('[data-mobile-search-open]') ||
+      e.target.closest('[data-mobile-search-close]') ||
+      e.target.closest('[data-mobile-nav-toggle]')) {
+    setTimeout(updateStickyVisibility, 10);
+  }
+});
+
+// Sincronización inicial
+updateStickyVisibility();
+
+
+
+});
+</script>
+
+<style>
+ :root {
+  --button-font-family: {{ section.settings.button_font.family }}, {{ section.settings.button_font.fallback_families }};
+  --button-font-style: {{ section.settings.button_font.style }};
+  --button-font-weight: {{ section.settings.button_font.weight }};
+  --button-font-size: {{ section.settings.button_font_size }}px;
+  {%- if section.settings.enable_shadow -%}
+    --wrapper-shadow: {{ section.settings.shadow_horizontal_offset }}px {{ section.settings.shadow_vertical_offset }}px {{ section.settings.shadow_blur_radius }}px {{ section.settings.shadow_color }};
+  {%- else -%}
+    --wrapper-shadow: none;
+  {%- endif -%}
+}
+
+/* Oculta por defecto y usa transición: */
+.sticky-atc-mobile-wrapper {
+  display: block;        /* siempre existe, la mostramos/ocultamos con translate */
+  position: fixed;
+  left: 0; right: 0;
+  bottom: 0;
+  z-index: 100;
+  transform: translateY(100%);   /* escondida */
+  transition: transform .28s ease;
+  background-color: {{ section.settings.background_color }};
+  border-top: 1px solid #e5e5e5;
+  box-shadow: var(--wrapper-shadow);
+}
+
+/* Cuando debe mostrarse */
+.sticky-atc-mobile-wrapper.is-visible {
+  transform: translateY(0);
+}
+
+/* Contenido interno */
+.sticky-atc-mobile__inner { padding: 15px; }
+.sticky-atc-mobile__button {
+  width: 100%; min-height: 53px; padding: 15px 20px;
+  display: flex; align-items: center; justify-content: center;
+  border: none; cursor: pointer; border-radius: 5px;
+  text-transform: uppercase; text-align: center;
+  color: {{ section.settings.text_color }};
+  background-color: {{ section.settings.button_color }};
+  font-family: var(--button-font-family);
+  font-style: var(--button-font-style);
+  font-weight: var(--button-font-weight);
+  font-size: var(--button-font-size);
+  transition: background-color .2s ease;
+}
+.sticky-atc-mobile__button:disabled { opacity: .7; cursor: not-allowed; }
+
+.sticky-atc-mobile__loader {
+  width: 1.8rem; height: 1.8rem;
+  border: 2px solid currentColor; border-bottom-color: transparent;
+  border-radius: 50%; display: inline-block; box-sizing: border-box;
+  animation: rotation 1s linear infinite;
+}
+@keyframes rotation { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+/* Solo en móvil */
+@media screen and (min-width: 769px) {
+  .sticky-atc-mobile-wrapper { display: none !important; }
+}
+
+</style>
+
+{% schema %}
+{
+  "name": "Barra Fija Añadir Carrito",
+  "settings": [
+    {
+      "type": "header",
+      "content": "Textos del Botón"
+    },
+    {
+      "type": "text",
+      "id": "button_text",
+      "label": "Texto del botón",
+      "default": "Agregar al Carrito"
+    },
+    {
+      "type": "text",
+      "id": "button_text_sold_out",
+      "label": "Texto del botón (Agotado)",
+      "default": "Agotado"
+    },
+    {
+      "type": "header",
+      "content": "Colores"
+    },
+    {
+      "type": "color",
+      "id": "background_color",
+      "label": "Color de fondo de la barra",
+      "default": "#FFFFFF"
+    },
+    {
+      "type": "color",
+      "id": "button_color",
+      "label": "Color de fondo del botón",
+      "default": "#121212"
+    },
+    {
+      "type": "color",
+      "id": "text_color",
+      "label": "Color del texto del botón",
+      "default": "#FFFFFF"
+    },
+    {
+      "type": "header",
+      "content": "Tipografía del Botón"
+    },
+    {
+      "type": "font_picker",
+      "id": "button_font",
+      "label": "Fuente del botón",
+      "default": "sans-serif"
+    },
+    {
+      "type": "range",
+      "id": "button_font_size",
+      "min": 12,
+      "max": 24,
+      "step": 1,
+      "unit": "px",
+      "label": "Tamaño de la fuente",
+      "default": 16
+    },
+    {
+      "type": "header",
+      "content": "Sombra de la Barra"
+    },
+    {
+      "type": "checkbox",
+      "id": "enable_shadow",
+      "label": "Habilitar sombra",
+      "default": true
+    },
+    {
+      "type": "color",
+      "id": "shadow_color",
+      "label": "Color de la sombra",
+      "default": "rgba(0,0,0,0.1)"
+    },
+    {
+      "type": "range",
+      "id": "shadow_horizontal_offset",
+      "min": -10,
+      "max": 10,
+      "step": 1,
+      "unit": "px",
+      "label": "Desplazamiento horizontal",
+      "default": 0
+    },
+    {
+      "type": "range",
+      "id": "shadow_vertical_offset",
+      "min": -10,
+      "max": 10,
+      "step": 1,
+      "unit": "px",
+      "label": "Desplazamiento vertical",
+      "default": -2
+    },
+    {
+      "type": "range",
+      "id": "shadow_blur_radius",
+      "min": 0,
+      "max": 20,
+      "step": 1,
+      "unit": "px",
+      "label": "Desenfoque",
+      "default": 10
+    }
+  ],
+  "presets": [
+    {
+      "name": "Barra Fija Añadir Carrito"
+    }
+  ]
+}
+{% endschema %}

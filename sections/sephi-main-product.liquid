@@ -1,0 +1,309 @@
+{{ 'sephi-product.css' | asset_url | stylesheet_tag }}
+<script src="{{ 'sephi-product.js' | asset_url }}" defer="defer"></script>
+
+<div class="sephi-product-container page-width" data-section-id="{{ section.id }}">
+  <div class="sephi-grid">
+    {% comment %} --- COLUMNA IZQUIERDA: GALERÍA --- {% endcomment %}
+    <div class="sephi-media-wrapper">
+      {% render 'sephi-product-media', product: product %}
+    </div>
+
+    {% comment %} --- COLUMNA DERECHA: INFORMACIÓN --- {% endcomment %}
+    <div class="sephi-info-wrapper">
+      {% comment %} 1. MARCA {% endcomment %}
+      <div class="sephi-vendor">
+        {{ product.vendor | link_to_vendor }}
+      </div>
+
+      {% comment %} 2. TÍTULO {% endcomment %}
+      <h1 class="sephi-title">{{ product.title }}</h1>
+
+      {% comment %} 3. SKU {% endcomment %}
+      <div class="sephi-sku-container">
+        <span class="sku-label">SKU:</span>
+        <span class="sku-value" id="current-sku">
+          {{ product.selected_or_first_available_variant.sku }}
+        </span>
+      </div>
+
+      {% comment %} 3.b PROMO BADGE DESCRIPTION {% endcomment %}
+      {% if product.metafields.custom.promo_badge_desc != blank %}
+        <div class="sephi-promo-desc-box">
+          {{ product.metafields.custom.promo_badge_desc }}
+        </div>
+      {% endif %}
+
+      {% comment %} 4. STOCK MESSAGE {% endcomment %}
+      <div class="sephi-stock-message" id="stock-display">
+        {% assign current_qty = product.selected_or_first_available_variant.inventory_quantity %}
+        {% if current_qty > 0 and current_qty < 5 %}
+          <span class="stock-urgent">¡SOLO QUEDAN {{ current_qty }} EN STOCK!</span>
+        {% elsif current_qty >= 5 and current_qty < 12 %}
+          <span class="stock-low">{{ current_qty }} disponibles</span>
+        {% endif %}
+      </div>
+
+      {% comment %} MAPA DE INVENTARIO PARA JS {% endcomment %}
+      <script>
+        // Abre el modal (llamado desde el botón 'Agotado' en product-form)
+        function abrirModalNotificacion() {
+          const modal = document.getElementById('sephi-notify-modal');
+          if (modal) {
+            modal.classList.add('is-open');
+            // Resetear pasos
+            if (document.getElementById('notify-step-1')) {
+              document.getElementById('notify-step-1').style.display = 'block';
+              document.getElementById('notify-step-2').style.display = 'none';
+
+              const btn = document.getElementById('notifyBtn');
+              if (btn) {
+                btn.innerText = 'Enviar';
+                btn.setAttribute('onclick', 'enviarNotificacionCustom()');
+              }
+            }
+          }
+        }
+
+        function cerrarModalNotify() {
+          document.getElementById('sephi-notify-modal').classList.remove('is-open');
+        }
+
+        // Envía la notificación al Webhook de Flow
+        function enviarNotificacionCustom() {
+          const emailInput = document.getElementById('NotifyEmailInput');
+          const email = emailInput.value;
+          const btn = document.getElementById('notifyBtn');
+
+          if (!email || !email.includes('@')) {
+            alert('Por favor ingresa un correo válido.');
+            return;
+          }
+
+          const originalText = btn.innerText;
+          btn.innerText = 'Enviando...';
+
+          const variantIdInput = document.querySelector('input[name="id"]');
+          const variantId = variantIdInput
+            ? variantIdInput.value
+            : '{{ product.selected_or_first_available_variant.id }}';
+
+          const data = {
+            fieldOne: email,
+            fieldTwo: '{{ product.selected_or_first_available_variant.sku }}',
+            fieldThree: 'gid://shopify/Product/{{ product.id }}',
+            fieldFour: 'gid://shopify/ProductVariant/' + variantId,
+          };
+
+          const flowWebhookUrl = 'https://flow-webhooks.k8s.eu.codecreationlabs.cloud/webhook/d676ul48';
+
+          fetch(flowWebhookUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data),
+          })
+            .then((response) => {
+              if (response.ok) {
+                // ÉXITO: Cambiar a Paso 2
+                document.getElementById('notify-step-1').style.display = 'none';
+                document.getElementById('notify-step-2').style.display = 'block';
+                document.getElementById('notify-success-email').innerText = email;
+
+                btn.innerText = 'Listo';
+                btn.setAttribute('onclick', 'cerrarModalNotify()');
+              } else {
+                alert('Hubo un error al guardar tu solicitud.');
+                btn.innerText = 'Enviar';
+              }
+            })
+            .catch((error) => {
+              console.error(error);
+              alert('Error de conexión.');
+              btn.innerText = 'Enviar';
+            });
+        }
+      </script>
+
+      {% comment %} 5. REVIEWS (Modificado para scroll suave) {% endcomment %}
+      <div class="sephi-reviews" id="sephi-reviews-anchor" style="margin-bottom: 10px; min-height: 20px;">
+        {% assign review_count = product.metafields.reviews.rating_count | plus: 0 %}
+        {% if review_count > 0 %}
+          {% comment %}
+            {% render 'judgeme_widgets', ... %}
+          {% endcomment %}
+
+        {% else %}
+          {% comment %} AGREGADA CLASE js-review-scroll-trigger {% endcomment %}
+          <a
+            href="#sephi-reviews-anchor"
+            class="js-review-scroll-trigger"
+            style="text-decoration: underline; cursor: pointer; color: inherit; font-size: 14px;"
+          >
+            Sé el primero en dejar tu reseña
+          </a>
+        {% endif %}
+        {% if product.metafields.judgeme.badge %}
+          <div style="display:none" class="jdgm-widget jdgm-preview-badge" data-id="{{ product.id }}">
+            {{ product.metafields.judgeme.badge }}
+          </div>
+        {% endif %}
+      </div>
+
+      {% comment %} 6. PRECIO {% endcomment %}
+      <div class="sephi-price" id="price-{{ section.id }}">
+        <span class="price-item regular">{{ product.selected_or_first_available_variant.price | money }}</span>
+        {% if product.selected_or_first_available_variant.compare_at_price
+            > product.selected_or_first_available_variant.price
+        %}
+          <span class="price-item compare">
+            {{- product.selected_or_first_available_variant.compare_at_price | money -}}
+          </span>
+        {% endif %}
+      </div>
+
+      {% comment %} 7. DESCRIPCIÓN {% endcomment %}
+      <div class="sephi-description rte">
+        {{ product.description }}
+      </div>
+
+      <div class="sephi-installments">
+        {{ form | payment_terms }}
+      </div>
+
+      {% comment %} 8. CAJA DE ACCIÓN (VARIANTES + BOTÓN) {% endcomment %}
+      <div class="sephi-action-box">
+        {% render 'sephi-product-form', product: product, section_id: section.id %}
+        {% render 'sephi-product-whats', product: product %}
+      </div>
+
+      {% if product.metafields.custom.popular_text != blank %}
+        <div class="sephi-popular-badge">🔥 {{ product.metafields.custom.popular_text }}</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{% comment %}
+  =========================================
+  MODALES DE CARRITO (HTML)
+  =========================================
+{% endcomment %}
+
+<div id="mobile-cart-popup" class="mobile-cart-popup">
+  <div class="mobile-cart-header">
+    <span class="mobile-cart-title">Agregado al carrito</span>
+    <button id="cart-popup-close" class="mobile-cart-close">✕</button>
+  </div>
+  <div id="mobile-cart-items" class="mobile-cart-body"></div>
+  <div class="mobile-cart-footer">
+    <div class="mobile-cart-subtotal-row">
+      <span>Subtotal:</span>
+      <span id="mobile-cart-subtotal"></span>
+    </div>
+    <a href="/checkout" class="mobile-cart-checkout-btn">Pagar Ahora</a>
+  </div>
+</div>
+
+<div id="desktop-cart-drawer" class="desktop-cart-drawer">
+  <div id="desktop-cart-overlay" class="cart-drawer__overlay"></div>
+  <div class="cart-drawer__content">
+    <div class="cart-drawer__header">
+      <h2 class="cart-drawer__title">Tu Carrito (<span id="desktop-cart-count">0</span>)</h2>
+      <button id="desktop-cart-close" class="cart-drawer__close">✕</button>
+    </div>
+    <div id="desktop-cart-items" class="cart-drawer__body"></div>
+    <div class="cart-drawer__footer">
+      <div class="cart-drawer__subtotal">
+        <span>Subtotal</span>
+        <span id="desktop-cart-subtotal"></span>
+      </div>
+      <a href="/checkout" class="button button--primary full-width">Finalizar Compra</a>
+    </div>
+  </div>
+</div>
+
+{% comment %}
+  =========================================
+  MODAL DE NOTIFICACIÓN DE STOCK (Estilo Sephora)
+  =========================================
+{% endcomment %}
+<div id="sephi-notify-modal" class="sephi-modal-overlay">
+  <div class="sephi-modal-content notify-modal">
+    {% comment %} HEADER {% endcomment %}
+    <div class="notify-modal-header">
+      <h3 class="notify-title">Notificaciones por Correo</h3>
+      <button
+        type="button"
+        class="sephi-modal-close notify-close"
+        onclick="document.getElementById('sephi-notify-modal').classList.remove('is-open')"
+      >
+        ✕
+      </button>
+    </div>
+
+    <div class="notify-modal-body">
+      {% comment %} PRODUCT INFO {% endcomment %}
+      <div class="notify-product-preview">
+        <div class="notify-img-wrapper">
+          {{ product.featured_image | image_url: width: 120 | image_tag: class: 'notify-thumb' }}
+        </div>
+        <div class="notify-info">
+          <span class="notify-vendor">{{ product.vendor }}</span>
+          <span class="notify-product-title">{{ product.title }}</span>
+
+          {% assign variant_title = product.selected_or_first_available_variant.title %}
+          {% unless variant_title contains 'Default Title' or variant_title == 'Default' %}
+            <span class="notify-variant-title" id="notify-variant-display">{{ variant_title }}</span>
+          {% endunless %}
+
+          <span class="notify-sku-label">ITEM {{ product.selected_or_first_available_variant.sku }}</span>
+        </div>
+      </div>
+
+      {% comment %} STEP 1: INPUT {% endcomment %}
+      <div id="notify-step-1">
+        {% comment %} RADIO BUTTON SELECTION (Bullet removed) {% endcomment %}
+        <div class="notify-option-row">
+          <span class="notify-option-label">Notificación por Correo</span>
+        </div>
+
+        <p class="notify-text-desc">Peluquero te enviará un correo de notificación de stock a:</p>
+
+        {% comment %} FORMULARIO {% endcomment %}
+        <div class="notify-form-container">
+          <input
+            type="email"
+            id="NotifyEmailInput"
+            value="{{ customer.email }}"
+            placeholder="Dirección de correo electrónico*"
+            class="notify-input-sephora"
+          >
+        </div>
+      </div>
+
+      {% comment %} STEP 2: SUCCESS (Hidden by default) {% endcomment %}
+      <div id="notify-step-2" style="display: none;">
+        <p
+          class="notify-success-text"
+          style="font-family:'Poppins',sans-serif; font-size:14px; margin-bottom:20px; color:#000;"
+        >
+          ¡Listo! Te notificaremos apenas nos llegue el producto a
+          <span id="notify-success-email" style="font-weight:700;"></span>
+        </p>
+      </div>
+
+      <button type="button" class="notify-submit-btn-sephora" id="notifyBtn" onclick="enviarNotificacionCustom()">
+        Enviar
+      </button>
+    </div>
+  </div>
+</div>
+
+{% comment %} Styles moved to assets/sephi-product.css {% endcomment %}
+
+{% schema %}
+{
+  "name": "Sephi Product Page",
+  "settings": [],
+  "presets": [{ "name": "Sephi Product Layout" }]
+}
+{% endschema %}

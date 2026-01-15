@@ -1,0 +1,263 @@
+{% comment %}
+  Row Carousel – fijo: 545x494 desktop, 340px ancho mobile
+  - Imagen: 545x363 (ratio 545/363)
+  - Banda: 545x131 (escala proporcional en mobile)
+  - Solo 1 línea: Título, Subtítulo, Link
+{% endcomment %}
+
+<section class="seph-row section-{{ section.id }}"
+  style="
+    --gap: {{ section.settings.gap | default: 16 }}px;
+    --edge: {{ section.settings.edge | default: 16 }}px;
+    --vpad: {{ section.settings.vpad | default: 0 }}px;
+
+    /* tamaños fijos solicitados */
+    --card-w-desktop: 545px;
+    --card-w-mobile: 340px;
+
+  ">
+
+  <div class="sr__viewport">
+    <button class="sr__nav sr__nav--prev" aria-label="Anterior" type="button">‹</button>
+
+    <div class="sr__track" id="track-{{ section.id }}" role="list" tabindex="0">
+      {% for block in section.blocks %}
+        {% assign img = block.settings.image %}
+        {% assign alt_txt = block.settings.image_alt | default: block.settings.title | default: 'Banner' %}
+
+        <article class="sr__card" role="listitem" {{ block.shopify_attributes }}>
+          {% if block.settings.link_url != blank %}
+            <a class="sr__link" href="{{ block.settings.link_url }}" aria-label="{{ block.settings.link_label | default: block.settings.title | escape }}">
+          {% endif %}
+
+            <!-- Imagen -->
+            <div class="sr__media">
+              {% if img != blank %}
+                {{ img
+                  | image_url: width: 1800
+                  | image_tag:
+                      loading: 'lazy',
+                      widths: '600,900,1200,1500,1800',
+                      sizes: '(max-width: 749px) var(--card-w-mobile), var(--card-w-desktop)',
+                      class: 'sr__img',
+                      alt: alt_txt | escape
+                }}
+              {% else %}
+                <div class="sr__placeholder"></div>
+              {% endif %}
+            </div>
+
+            <!-- Banda de texto (por tarjeta) -->
+            <div class="sr__content"
+                 style="
+                   --card-bg: {{ block.settings.band_bg | default: '#f6e2e7' }};
+                   --title: {{ block.settings.title_color | default: '#111111' }};
+                   --text: {{ block.settings.text_color | default: '#222222' }};
+                 ">
+              {% if block.settings.title != blank %}
+                <h3 class="sr__title one-line">{{ block.settings.title }}</h3>
+              {% endif %}
+              {% if block.settings.text != blank %}
+                <p class="sr__text one-line">{{ block.settings.text }}</p>
+              {% endif %}
+              {% if block.settings.link_label != blank and block.settings.link_url != blank %}
+                <span class="sr__cta one-line">{{ block.settings.link_label }} ▸</span>
+              {% endif %}
+            </div>
+
+          {% if block.settings.link_url != blank %}</a>{% endif %}
+        </article>
+      {% endfor %}
+    </div>
+
+    <button class="sr__nav sr__nav--next" aria-label="Siguiente" type="button">›</button>
+  </div>
+</section>
+
+<style>
+/* ===== Layout base ===== */
+.section-{{ section.id }} .sr__viewport{ position:relative; width:100%; padding:var(--vpad) 0; }
+
+/* Mobile por defecto */
+.section-{{ section.id }}{ --card-w: var(--card-w-mobile); }
+.section-{{ section.id }} .sr__track{
+  display:grid;
+  grid-auto-flow:column;
+  grid-auto-columns: var(--card-w);   /* ancho fijo de tarjeta */
+  gap:var(--gap);
+  overflow-x:auto;
+  scroll-snap-type:x mandatory;
+  -webkit-overflow-scrolling:touch;
+  padding-inline: var(--edge);
+  scroll-padding-inline: var(--edge) calc(var(--edge) + var(--gap));
+  scrollbar-width:none;
+}
+.section-{{ section.id }} .sr__track::-webkit-scrollbar{ display:none; }
+
+/* Desktop */
+@media (min-width:750px){
+  .section-{{ section.id }}{ --card-w: var(--card-w-desktop); }
+}
+
+/* ===== Tarjeta ===== */
+.section-{{ section.id }} .sr__card{
+  width:var(--card-w);
+  /* Alto total exacto: alto img + alto banda */
+  height: calc(var(--card-w) * 494 / 545); /* 494 = 363 + 131 */
+  scroll-snap-align:start;
+  background:#fff;
+  border-radius:4px;
+  overflow:hidden;
+  box-shadow:0 2px 10px rgba(0,0,0,.06);
+  display:flex; flex-direction:column;
+}
+.section-{{ section.id }} .sr__link{ display:flex; flex-direction:column; min-height:100%; color:inherit; text-decoration:none; }
+
+/* Imagen (alto fijo con flex-basis) */
+.section-{{ section.id }} .sr__media{
+  position: relative;
+  width: 100%;
+  height: calc(var(--card-w) * 363 / 545); /* 363px cuando el ancho es 545 */
+  flex: none;                                      /* <- evita que se recalculen alturas */
+  background: #f5f5f5;
+}
+.section-{{ section.id }} .sr__img{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block; }
+.section-{{ section.id }} .sr__placeholder{ width:100%; height:100%; background:repeating-linear-gradient(45deg,#eee,#eee 10px,#f6f6f6 10px,#f6f6f6 20px); }
+
+/* Banda (alto fijo con flex-basis) */
+.section-{{ section.id }} .sr__content{
+  box-sizing: border-box;
+  width: 100%;
+  height: calc(var(--card-w) * 131 / 545); /* 131px cuando el ancho es 545 */
+  flex: none;
+  background: var(--card-bg);
+  color: var(--text);
+  padding: 16px;
+  display: flex; flex-direction: column; gap: 6px;
+}
+
+/* Aseguramos que la imagen llene ese alto */
+.section-{{ section.id }} .sr__img{
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  object-fit: cover; display: block;
+}
+
+/* Tipografías: 1 línea SIEMPRE */
+.section-{{ section.id }} .one-line{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.section-{{ section.id }} .sr__title{
+  margin:0; color: var(--title);
+  font-weight:800; line-height:1.2; font-size: clamp(18px, 1.6vw, 22px);
+}
+.section-{{ section.id }} .sr__text{ margin:0; line-height:1.4; font-size:14px; opacity:.9; }
+.section-{{ section.id }} .sr__cta{
+  margin-top:auto; display:inline-block; font-weight:800; font-size:13px;
+  border-bottom:1px solid currentColor; color: var(--title); padding-bottom:1px;
+}
+
+/* Flechas */
+.section-{{ section.id }} .sr__nav{
+  position:absolute; top:50%; transform:translateY(-50%);
+  z-index:3; width:32px; height:32px; border-radius:999px;
+  border:1px solid #e5e5e5; background:#fff; box-shadow:0 2px 8px rgba(0,0,0,.06);
+  display:flex; align-items:center; justify-content:center; cursor:pointer; opacity:.95;
+}
+.section-{{ section.id }} .sr__nav--prev{ left: calc(var(--edge) - 8px); }
+.section-{{ section.id }} .sr__nav--next{ right: calc(var(--edge) - 8px); }
+.section-{{ section.id }} .sr__nav:disabled{ opacity:.4; cursor:not-allowed; }
+
+/* ===== Ajustes MOBILE (≤749px) para la banda de texto ===== */
+@media (max-width: 749px){
+  /* banda: menos padding para que respiren las 3 líneas */
+  .section-{{ section.id }} .sr__content{
+    padding: 12px 12px 10px;   /* antes 16px */
+    gap: 4px;                  /* antes 6px */
+  }
+
+  /* Título: más compacto */
+  .section-{{ section.id }} .sr__title{
+    font-size: clamp(16px, 4.6vw, 18px); /* antes clamp(18px,1.6vw,22px) */
+    line-height: 1.15;
+  }
+
+  /* Subtítulo: más pequeño y un pelín más marcado */
+  .section-{{ section.id }} .sr__text{
+    font-size: 12px;           /* antes 14px */
+    line-height: 1.25;
+    opacity: .95;
+  }
+
+  /* CTA: tamaño y subrayado acordes */
+  .section-{{ section.id }} .sr__cta{
+    font-size: 12px;           /* antes 13px */
+    border-bottom-width: 1px;
+  }
+}
+
+</style>
+
+<script>
+(() => {
+  const sec = document.querySelector('.section-{{ section.id }}');
+  if (!sec) return;
+  const track = sec.querySelector('#track-{{ section.id }}');
+  const prev  = sec.querySelector('.sr__nav--prev');
+  const next  = sec.querySelector('.sr__nav--next');
+
+  const getGap = () => parseFloat(getComputedStyle(track).gap || 0);
+  const getCardWidth = () => {
+    const first = track.querySelector('.sr__card');
+    return first ? first.getBoundingClientRect().width + getGap() : 0;
+  };
+  const getMaxScroll = () => Math.max(0, track.scrollWidth - track.clientWidth);
+  const updateButtons = () => {
+    const sl = track.scrollLeft, max = getMaxScroll();
+    prev.disabled = sl <= 2; next.disabled = sl >= (max - 2);
+  };
+  const go = (dir = 1) => {
+    const step = getCardWidth(), max = getMaxScroll(), sl = track.scrollLeft;
+    const delta = Math.min(step, dir > 0 ? Math.max(0, max - sl) : Math.max(0, sl));
+    const target = dir > 0 ? Math.min(max, sl + delta) : Math.max(0, sl - delta);
+    track.scrollTo({ left: target, behavior: 'smooth' });
+    setTimeout(updateButtons, 350);
+  };
+  prev.addEventListener('click', () => go(-1));
+  next.addEventListener('click', () => go(1));
+  track.addEventListener('scroll', updateButtons);
+  window.addEventListener('resize', updateButtons);
+  updateButtons();
+})();
+</script>
+
+{% schema %}
+{
+  "name": "Row Carousel (Sephora)",
+  "settings": [
+    { "type": "range", "id": "gap", "label": "Espacio entre tarjetas (px)", "min": 8, "max": 32, "step": 1, "default": 16 },
+    { "type": "range", "id": "edge", "label": "Padding lateral (px)", "min": 0, "max": 40, "step": 1, "default": 16 },
+    { "type": "range", "id": "vpad", "label": "Padding vertical (px)", "min": 0, "max": 40, "step": 1, "default": 0 }
+  ],
+  "blocks": [
+    {
+      "type": "card",
+      "name": "Tarjeta",
+      "settings": [
+        { "type": "image_picker", "id": "image", "label": "Imagen (545x363 recomendado)" },
+        { "type": "text", "id": "image_alt", "label": "Alt de imagen", "default": "Imagen de la tarjeta" },
+
+        { "type": "text", "id": "title", "label": "Título (1 línea)", "default": "Nuevo destacado" },
+        { "type": "text", "id": "text", "label": "Subtítulo (1 línea)", "default": "Texto breve de la tarjeta" },
+
+        { "type": "text", "id": "link_label", "label": "Texto del botón (1 línea)", "default": "COMPRAR AHORA" },
+        { "type": "url", "id": "link_url", "label": "Enlace" },
+
+        { "type": "color", "id": "band_bg", "label": "Color de la banda (tarjeta)", "default": "#f6e2e7" },
+        { "type": "color", "id": "title_color", "label": "Color del título/CTA (tarjeta)", "default": "#111111" },
+        { "type": "color", "id": "text_color", "label": "Color del texto (tarjeta)", "default": "#222222" }
+      ]
+    }
+  ],
+  "max_blocks": 12,
+  "presets": [{ "name": "Row Carousel (Sephora)" }]
+}
+{% endschema %}
