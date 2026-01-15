@@ -1,6 +1,14 @@
 <div class="sephi-whatsapp-link-container">
+  {% assign whatsapp_text = '¡Hola Peluquero! Estoy Interesadx en ' | append: product.title %}
+  {% unless product.has_only_default_variant %}
+    {% assign whatsapp_text = whatsapp_text
+      | append: ' - '
+      | append: product.selected_or_first_available_variant.title
+    %}
+  {% endunless %}
+
   <a
-    href="https://api.whatsapp.com/send?phone=593998519262&text=¡Hola%20Peluquero!%20Estoy%20Interesadx%20en%20{{ product.title | url_param_escape }}"
+    href="https://api.whatsapp.com/send?phone=593998519262&text={{ whatsapp_text | url_param_escape }}"
     target="_blank"
     rel="noopener noreferrer"
     class="sephi-whatsapp-link"
