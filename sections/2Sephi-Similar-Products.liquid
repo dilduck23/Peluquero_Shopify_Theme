@@ -1,9 +1,7 @@
 {%- comment -%}
   LOGIC:
-  1. Extract current product '#' tags.
-  2. Find similar products in the same collection.
-  3. Score them based on matching tags.
-  4. Display comparison table if matches found.
+  1. Extract tags & Find similar products (Sorted by Match Count).
+  2. Render as CSS GRID (Row-major loops).
 {%- endcomment -%}
 
 {%- assign current_hashtags = '' -%}
@@ -18,8 +16,27 @@
   {%- assign similar_products = '' -%}
   {%- assign current_collection = product.collections.first -%}
 
+  {%- if current_collection == blank or current_collection.products_count == 0 -%}
+    {%- assign current_collection = collections.all -%}
+  {%- endif -%}
+
+  {%- if request.design_mode -%}
+    <div style="background: #fff3cd; color: #856404; padding: 10px; margin: 10px; border: 1px solid #ffeeba; border-radius: 4px;">
+      <strong>Debug Mode (Visible solo en editor):</strong><br>
+      Etiquetas encontradas en este producto: {{ current_hashtags | join: ', ' -}}
+      <br>
+      Colección final usada: {{ current_collection.title | default: 'Ninguna' }} (
+      {{- current_collection.products_count }}
+      productos)<br>
+    </div>
+  {%- endif -%}
+
   {%- if current_collection -%}
+    {%- assign counter = 0 -%}
     {%- for prod in current_collection.products -%}
+      {%- if counter > 200 -%}{%- break -%}{%- endif -%}
+      {%- assign counter = counter | plus: 1 -%}
+
       {%- unless prod.id == product.id -%}
         {%- assign match_count = 0 -%}
         {%- for tag in prod.tags -%}
@@ -29,23 +46,18 @@
         {%- endfor -%}
 
         {%- if match_count > 0 -%}
-          {%- capture product_score -%}{{ match_count }}|{{ prod.handle }}{%- endcapture -%}
+          {%- assign sort_key = match_count | prepend: '00' | slice: -2, 2 -%}
+          {%- capture product_score -%}{{ sort_key }}|{{ prod.handle }}{%- endcapture -%}
           {%- assign similar_products = similar_products | append: product_score | append: ',' -%}
         {%- endif -%}
       {%- endunless -%}
     {%- endfor -%}
   {%- endif -%}
 
-  {%- assign similar_products = similar_products | split: ',' -%}
+  {%- assign similar_products = similar_products | split: ',' | sort | reverse -%}
 
   {%- if similar_products.size > 0 -%}
-    {%- comment -%}
-      Build handle list starting with CURRENT product.
-      Note: We take top 4 similar products.
-    {%- endcomment -%}
-
     {%- assign similar_handles_string = product.handle -%}
-
     {%- for entry in similar_products limit: 4 -%}
       {%- assign parts = entry | split: '|' -%}
       {%- assign handle = parts[1] -%}
@@ -54,13 +66,11 @@
 
     {%- assign all_products_handles = similar_handles_string | split: ',' -%}
 
-    {%- comment -%} CHECK FOR METAFIELDS EXISTENCE (To hide empty rows) {%- endcomment -%}
     {%- assign show_ingredients = false -%}
     {%- assign show_specs = false -%}
 
     {%- for handle in all_products_handles -%}
       {%- assign p_obj = all_products[handle] -%}
-
       {%- if p_obj.metafields.custom.ingredientes != blank -%}
         {%- assign show_ingredients = true -%}
       {%- endif -%}
@@ -70,67 +80,97 @@
     {%- endfor -%}
 
     <div class="sephi-similar-section page-width">
-      <h2 class="sephi-similar-title">Similar Products</h2>
+      <h2 class="sephi-similar-title">Productos Similares</h2>
 
-      <div class="sephi-comparison-table-wrapper">
-        <div class="sephi-comparison-table">
+      <div class="sephi-comparison-wrapper">
+        <div class="sephi-comparison-grid" style="--col-count: {{ all_products_handles.size }};">
+          <!-- HEADER ROW (Images & Titles) -->
+          <div class="comparison-cell comparison-header-cell border-t-0 border-l-0"></div>
+          <!-- Empty Corner -->
           {%- for handle in all_products_handles -%}
             {%- assign prod_item = all_products[handle] -%}
-
-            <div class="sephi-comp-col {% if prod_item.id == product.id %}current-product{% endif %}">
-              {%- comment -%} IMAGE {%- endcomment -%}
-              <div class="comp-image-wrapper">
+            <div class="comparison-cell {% if prod_item.id == product.id %}bg-gray-50{% endif %} relative">
+              {%- unless prod_item.available -%}
+                <div class="badge-soldout">Agotado</div>
+              {%- endunless -%}
+              <div class="aspect-square mb-4">
                 <img
                   src="{{ prod_item.featured_image | image_url: width: 300 }}"
                   alt="{{ prod_item.title }}"
+                  class="object-contain"
                   loading="lazy"
-                  width="300"
-                  height="300"
                 >
               </div>
-
-              {%- comment -%} BRAND {%- endcomment -%}
-              <div class="comp-brand">{{ prod_item.vendor }}</div>
-
-              {%- comment -%} TITLE {%- endcomment -%}
-              <div class="comp-title">{{ prod_item.title }}</div>
-
-              {%- comment -%} PRICE {%- endcomment -%}
-              <div class="comp-price">{{ prod_item.price | money }}</div>
-
-              {%- comment -%} ACTION {%- endcomment -%}
-              <div class="comp-action">
-                {%- unless prod_item.available -%}
-                  <span class="comp-badge-soldout">Agotado</span>
-                {%- endunless -%}
-                <a href="{{ prod_item.url }}" class="comp-btn">Ver Detalles</a>
+              <div class="space-y-1">
+                <span class="text-xs font-bold uppercase">{{ prod_item.vendor }}</span>
+                <h3 class="text-sm leading-tight">{{ prod_item.title }}</h3>
               </div>
+            </div>
+          {%- endfor -%}
 
-              {%- comment -%} INGREDIENTS {%- endcomment -%}
-              {%- if show_ingredients -%}
-                <div class="comp-row-label">Ingredientes</div>
-                <div class="comp-row-content">
-                  {%- if prod_item.metafields.custom.ingredientes != blank -%}
-                    {{ prod_item.metafields.custom.ingredientes }}
-                  {%- else -%}
-                    -
-                  {%- endif -%}
-                </div>
-              {%- endif -%}
-
-              {%- comment -%} SPECS {%- endcomment -%}
-              {%- if show_specs -%}
-                <div class="comp-row-label">Especificaciones</div>
-                <div class="comp-row-content">
-                  {%- if prod_item.metafields.custom.especificaciones_tecnicas != blank -%}
-                    {{ prod_item.metafields.custom.especificaciones_tecnicas }}
-                  {%- else -%}
-                    -
-                  {%- endif -%}
-                </div>
+          <!-- ACTION ROW -->
+          <div class="comparison-cell comparison-header-cell">Ver Producto</div>
+          {%- for handle in all_products_handles -%}
+            {%- assign prod_item = all_products[handle] -%}
+            <div class="comparison-cell {% if prod_item.id == product.id %}bg-gray-50{% endif %}">
+              {%- if prod_item.available -%}
+                <a href="{{ prod_item.url }}" class="comp-btn-pill">Ver Detalles</a>
+              {%- else -%}
+                <button class="comp-btn-pill disabled" disabled>No Disponible</button>
               {%- endif -%}
             </div>
           {%- endfor -%}
+
+          <!-- PRICE ROW -->
+          <div class="comparison-cell comparison-header-cell">Precio</div>
+          {%- for handle in all_products_handles -%}
+            {%- assign prod_item = all_products[handle] -%}
+            <div class="comparison-cell {% if prod_item.id == product.id %}bg-gray-50{% endif %} font-bold text-lg">
+              {{ prod_item.price | money }}
+            </div>
+          {%- endfor -%}
+
+          <!-- RATING ROW (Static stars for now logic) -->
+          <div class="comparison-cell comparison-header-cell">Calificación</div>
+          {%- for handle in all_products_handles -%}
+            {%- assign prod_item = all_products[handle] -%}
+            <div class="comparison-cell {% if prod_item.id == product.id %}bg-gray-50{% endif %}">
+              <div class="flex items-center text-xs">
+                <span class="flex text-black mr-2">★★★★☆</span>
+                <span class="text-gray-500">4.5</span>
+              </div>
+            </div>
+          {%- endfor -%}
+
+          <!-- INGREDIENTS ROW -->
+          {%- if show_ingredients -%}
+            <div class="comparison-cell comparison-header-cell">Ingredientes</div>
+            {%- for handle in all_products_handles -%}
+              {%- assign prod_item = all_products[handle] -%}
+              <div class="comparison-cell {% if prod_item.id == product.id %}bg-gray-50{% endif %} text-xs leading-relaxed">
+                {%- if prod_item.metafields.custom.ingredientes != blank -%}
+                  {{ prod_item.metafields.custom.ingredientes }}
+                {%- else -%}
+                  -
+                {%- endif -%}
+              </div>
+            {%- endfor -%}
+          {%- endif -%}
+
+          <!-- SPECS ROW -->
+          {%- if show_specs -%}
+            <div class="comparison-cell comparison-header-cell border-b-0">Especificaciones Técnicas</div>
+            {%- for handle in all_products_handles -%}
+              {%- assign prod_item = all_products[handle] -%}
+              <div class="comparison-cell {% if prod_item.id == product.id %}bg-gray-50{% endif %} border-b-0 text-xs text-left">
+                {%- if prod_item.metafields.custom.especificaciones_tecnicas != blank -%}
+                  {{ prod_item.metafields.custom.especificaciones_tecnicas }}
+                {%- else -%}
+                  -
+                {%- endif -%}
+              </div>
+            {%- endfor -%}
+          {%- endif -%}
         </div>
       </div>
     </div>
@@ -139,11 +179,11 @@
 
 {% schema %}
 {
-  "name": "Similar Products Table",
+  "name": "Similar Products Grid",
   "settings": [],
   "presets": [
     {
-      "name": "Similar Products Table"
+      "name": "Similar Products Grid"
     }
   ]
 }

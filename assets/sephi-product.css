@@ -1520,7 +1520,326 @@ img {
     border-color: #000;
 }
 
-/* --- AGREGADO: TABLA COMPARATIVA DE PRODUCTOS SIMILARES --- */
+/* --- AGREGADO: TABLA COMPARATIVA DE PRODUCTOS SIMILARES (FORMATO GRID PERSONALIZADO) --- */
+.sephi-similar-section {
+    margin-top: 60px;
+    margin-bottom: 60px;
+}
+
+.sephi-similar-title {
+    font-family: 'Poppins', sans-serif;
+    font-size: 24px;
+    margin-bottom: 30px;
+    font-weight: 700;
+}
+
+.sephi-comparison-wrapper {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+.sephi-comparison-grid {
+    display: grid;
+    /* 200px Label col + dynamic product cols */
+    grid-template-columns: 200px repeat(var(--col-count, 4), minmax(220px, 1fr));
+    min-width: 1000px;
+    /* Force scroll on small screens */
+}
+
+.comparison-cell {
+    padding: 1.5rem 1rem;
+    border-right: 1px solid #e5e7eb;
+    border-bottom: 1px solid #e5e7eb;
+    background: #fff;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+
+/* Right-most cells clean border */
+.comparison-cell:nth-child(n) {
+    /* Logic to remove right border on last col is tricky in dynamic grid without formula, 
+       but standard border-collapse look is fine. 
+       We rely on wrapper border for outer edges.
+    */
+}
+
+.comparison-header-cell {
+    background-color: #f9fafb;
+    font-weight: 600;
+    color: #374151;
+    font-size: 14px;
+}
+
+.bg-gray-50 {
+    background-color: #f9fafb;
+}
+
+/* Product Info */
+.badge-soldout {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    padding: 2px 6px;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    z-index: 10;
+}
+
+.aspect-square {
+    aspect-ratio: 1 / 1;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.aspect-square img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+}
+
+/* Buttons */
+.comp-btn-pill {
+    display: block;
+    width: 100%;
+    padding: 8px 0;
+    border: 1px solid #000;
+    border-radius: 999px;
+    text-align: center;
+    text-decoration: none;
+    color: #000;
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    transition: all 0.2s;
+}
+
+.comp-btn-pill:hover {
+    background: #000;
+    color: #fff;
+}
+
+.comp-btn-pill.disabled {
+    border-color: #e5e7eb;
+    background: #f3f4f6;
+    color: #9ca3af;
+    cursor: not-allowed;
+}
+
+.comp-btn-pill.disabled:hover {
+    background: #f3f4f6;
+    color: #9ca3af;
+}
+
+/* Util Classes replacers (from tailwind snippet) */
+.text-xs {
+    font-size: 12px;
+}
+
+.text-sm {
+    font-size: 14px;
+}
+
+.text-lg {
+    font-size: 18px;
+}
+
+.font-bold {
+    font-weight: 700;
+}
+
+.uppercase {
+    text-transform: uppercase;
+}
+
+.leading-tight {
+    line-height: 1.25;
+}
+
+.leading-relaxed {
+    line-height: 1.625;
+}
+
+.text-gray-500 {
+    color: #6b7280;
+}
+
+.text-gray-600 {
+    color: #4b5563;
+}
+
+.space-y-1>*+* {
+    margin-top: 0.25rem;
+}
+
+.mb-4 {
+    margin-bottom: 1rem;
+}
+
+.mr-2 {
+    margin-right: 0.5rem;
+}
+
+.flex {
+    display: flex;
+}
+
+.items-center {
+    align-items: center;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+    .sephi-comparison-grid {
+        /* On mobile, maybe shrink label col slightly or keep scroll */
+        grid-template-columns: 140px repeat(var(--col-count, 4), 180px);
+        min-width: unset;
+        /* Let grid define width */
+    }
+}
+
+.sephi-similar-section {
+    margin-top: 60px;
+    margin-bottom: 60px;
+}
+
+.sephi-similar-title {
+    font-family: 'Poppins', sans-serif;
+    font-size: 24px;
+    margin-bottom: 30px;
+    font-weight: 700;
+}
+
+.sephi-comparison-wrapper {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+.sephi-comp-table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 800px;
+    /* Ensure horizontal scroll on mobile */
+    table-layout: fixed;
+}
+
+.sephi-comp-table th,
+.sephi-comp-table td {
+    padding: 20px;
+    vertical-align: top;
+    text-align: left;
+    border-bottom: 1px solid #f0f0f0;
+}
+
+/* Header Cells (Product Cards) */
+.sephi-comp-header-cell {
+    width: 22%;
+    /* 4 products + label col */
+    padding-bottom: 30px;
+}
+
+.sephi-comp-label-col {
+    width: 12%;
+    /* Header Label Column */
+    border-bottom: none;
+    /* No border for first empty cell */
+}
+
+.sephi-comp-label-cell {
+    font-weight: 700;
+    font-size: 14px;
+    color: #000;
+    vertical-align: middle;
+}
+
+/* Highlight Current Product */
+.sephi-comp-header-cell.current-product,
+.sephi-comp-cell.current-product {
+    background-color: #f9f9f9;
+    /* Light Gray Highlight */
+}
+
+/* Product Info Styles */
+.comp-image-wrapper img {
+    width: 100%;
+    height: auto;
+    max-height: 200px;
+    object-fit: contain;
+    margin-bottom: 15px;
+}
+
+.comp-brand {
+    font-weight: 700;
+    font-size: 13px;
+    text-transform: uppercase;
+    margin-bottom: 5px;
+}
+
+.comp-title {
+    font-size: 14px;
+    font-weight: 400;
+    margin-bottom: 15px;
+    line-height: 1.4;
+    height: 40px;
+    overflow: hidden;
+    /* Truncate 2 lines */
+}
+
+.comp-btn-pill {
+    display: block;
+    width: 100%;
+    padding: 10px 0;
+    border: 1px solid #000;
+    border-radius: 20px;
+    /* Pill Shape */
+    text-align: center;
+    text-decoration: none;
+    color: #000;
+    font-size: 13px;
+    font-weight: 600;
+    background: transparent;
+    transition: all 0.2s;
+}
+
+.comp-btn-pill:hover {
+    background: #000;
+    color: #fff;
+}
+
+.comp-price-text {
+    font-weight: 700;
+    font-size: 15px;
+    color: #000;
+}
+
+.comp-badge-soldout {
+    display: block;
+    background: #eee;
+    color: #777;
+    text-align: center;
+    padding: 5px;
+    font-size: 11px;
+    margin-bottom: 10px;
+    border-radius: 4px;
+}
+
+/* Responsive overrides */
+@media (max-width: 768px) {
+    .sephi-comp-table {
+        min-width: 1200px;
+        /* Force scroll on small screens */
+    }
+}
+
 .sephi-similar-section {
     margin-top: 60px;
     margin-bottom: 60px;
