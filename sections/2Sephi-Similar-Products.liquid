@@ -1,0 +1,150 @@
+{%- comment -%}
+  LOGIC:
+  1. Extract current product '#' tags.
+  2. Find similar products in the same collection.
+  3. Score them based on matching tags.
+  4. Display comparison table if matches found.
+{%- endcomment -%}
+
+{%- assign current_hashtags = '' -%}
+{%- for tag in product.tags -%}
+  {%- if tag contains '#' -%}
+    {%- assign current_hashtags = current_hashtags | append: tag | append: ',' -%}
+  {%- endif -%}
+{%- endfor -%}
+{%- assign current_hashtags = current_hashtags | split: ',' -%}
+
+{%- if current_hashtags.size > 0 -%}
+  {%- assign similar_products = '' -%}
+  {%- assign current_collection = product.collections.first -%}
+
+  {%- if current_collection -%}
+    {%- for prod in current_collection.products -%}
+      {%- unless prod.id == product.id -%}
+        {%- assign match_count = 0 -%}
+        {%- for tag in prod.tags -%}
+          {%- if current_hashtags contains tag -%}
+            {%- assign match_count = match_count | plus: 1 -%}
+          {%- endif -%}
+        {%- endfor -%}
+
+        {%- if match_count > 0 -%}
+          {%- capture product_score -%}{{ match_count }}|{{ prod.handle }}{%- endcapture -%}
+          {%- assign similar_products = similar_products | append: product_score | append: ',' -%}
+        {%- endif -%}
+      {%- endunless -%}
+    {%- endfor -%}
+  {%- endif -%}
+
+  {%- assign similar_products = similar_products | split: ',' -%}
+
+  {%- if similar_products.size > 0 -%}
+    {%- comment -%}
+      Build handle list starting with CURRENT product.
+      Note: We take top 4 similar products.
+    {%- endcomment -%}
+
+    {%- assign similar_handles_string = product.handle -%}
+
+    {%- for entry in similar_products limit: 4 -%}
+      {%- assign parts = entry | split: '|' -%}
+      {%- assign handle = parts[1] -%}
+      {%- assign similar_handles_string = similar_handles_string | append: ',' | append: handle -%}
+    {%- endfor -%}
+
+    {%- assign all_products_handles = similar_handles_string | split: ',' -%}
+
+    {%- comment -%} CHECK FOR METAFIELDS EXISTENCE (To hide empty rows) {%- endcomment -%}
+    {%- assign show_ingredients = false -%}
+    {%- assign show_specs = false -%}
+
+    {%- for handle in all_products_handles -%}
+      {%- assign p_obj = all_products[handle] -%}
+
+      {%- if p_obj.metafields.custom.ingredientes != blank -%}
+        {%- assign show_ingredients = true -%}
+      {%- endif -%}
+      {%- if p_obj.metafields.custom.especificaciones_tecnicas != blank -%}
+        {%- assign show_specs = true -%}
+      {%- endif -%}
+    {%- endfor -%}
+
+    <div class="sephi-similar-section page-width">
+      <h2 class="sephi-similar-title">Similar Products</h2>
+
+      <div class="sephi-comparison-table-wrapper">
+        <div class="sephi-comparison-table">
+          {%- for handle in all_products_handles -%}
+            {%- assign prod_item = all_products[handle] -%}
+
+            <div class="sephi-comp-col {% if prod_item.id == product.id %}current-product{% endif %}">
+              {%- comment -%} IMAGE {%- endcomment -%}
+              <div class="comp-image-wrapper">
+                <img
+                  src="{{ prod_item.featured_image | image_url: width: 300 }}"
+                  alt="{{ prod_item.title }}"
+                  loading="lazy"
+                  width="300"
+                  height="300"
+                >
+              </div>
+
+              {%- comment -%} BRAND {%- endcomment -%}
+              <div class="comp-brand">{{ prod_item.vendor }}</div>
+
+              {%- comment -%} TITLE {%- endcomment -%}
+              <div class="comp-title">{{ prod_item.title }}</div>
+
+              {%- comment -%} PRICE {%- endcomment -%}
+              <div class="comp-price">{{ prod_item.price | money }}</div>
+
+              {%- comment -%} ACTION {%- endcomment -%}
+              <div class="comp-action">
+                {%- unless prod_item.available -%}
+                  <span class="comp-badge-soldout">Agotado</span>
+                {%- endunless -%}
+                <a href="{{ prod_item.url }}" class="comp-btn">Ver Detalles</a>
+              </div>
+
+              {%- comment -%} INGREDIENTS {%- endcomment -%}
+              {%- if show_ingredients -%}
+                <div class="comp-row-label">Ingredientes</div>
+                <div class="comp-row-content">
+                  {%- if prod_item.metafields.custom.ingredientes != blank -%}
+                    {{ prod_item.metafields.custom.ingredientes }}
+                  {%- else -%}
+                    -
+                  {%- endif -%}
+                </div>
+              {%- endif -%}
+
+              {%- comment -%} SPECS {%- endcomment -%}
+              {%- if show_specs -%}
+                <div class="comp-row-label">Especificaciones</div>
+                <div class="comp-row-content">
+                  {%- if prod_item.metafields.custom.especificaciones_tecnicas != blank -%}
+                    {{ prod_item.metafields.custom.especificaciones_tecnicas }}
+                  {%- else -%}
+                    -
+                  {%- endif -%}
+                </div>
+              {%- endif -%}
+            </div>
+          {%- endfor -%}
+        </div>
+      </div>
+    </div>
+  {%- endif -%}
+{%- endif -%}
+
+{% schema %}
+{
+  "name": "Similar Products Table",
+  "settings": [],
+  "presets": [
+    {
+      "name": "Similar Products Table"
+    }
+  ]
+}
+{% endschema %}

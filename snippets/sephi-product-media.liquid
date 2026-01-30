@@ -85,16 +85,36 @@
     </div>
 
     {% comment %} FLECHAS NORMALES {% endcomment %}
-    <button class="sephi-arrow prev-arrow" aria-label="Previous">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-        <polyline points="15 18 9 12 15 6"></polyline>
-      </svg>
-    </button>
-    <button class="sephi-arrow next-arrow" aria-label="Next">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-        <polyline points="9 18 15 12 9 6"></polyline>
-      </svg>
-    </button>
+    {% if product.media.size > 1 %}
+      <button class="sephi-arrow prev-arrow" aria-label="Previous">
+        <svg
+          width="24"
+          height="24"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M15 18l-6-6 6-6"/>
+        </svg>
+      </button>
+      <button class="sephi-arrow next-arrow" aria-label="Next">
+        <svg
+          width="24"
+          height="24"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M9 18l6-6-6-6"/>
+        </svg>
+      </button>
+    {% endif %}
   </div>
 </div>
 
@@ -113,21 +133,43 @@
 
     {% comment %} MAIN IMAGE MODAL {% endcomment %}
     <div class="sephi-modal-main-stage">
-      <button class="modal-arrow modal-prev">
-        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1">
-          <polyline points="15 18 9 12 15 6"></polyline>
-        </svg>
-      </button>
+      {% if product.media.size > 1 %}
+        <button class="modal-arrow modal-prev">
+          <svg
+            width="40"
+            height="40"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M15 18l-6-6 6-6"/>
+          </svg>
+        </button>
+      {% endif %}
 
       <div class="sephi-modal-image-container">
         <img id="modal-main-image" src="" alt="">
       </div>
 
-      <button class="modal-arrow modal-next">
-        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1">
-          <polyline points="9 18 15 12 9 6"></polyline>
-        </svg>
-      </button>
+      {% if product.media.size > 1 %}
+        <button class="modal-arrow modal-next">
+          <svg
+            width="40"
+            height="40"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M9 18l6-6-6-6"/>
+          </svg>
+        </button>
+      {% endif %}
     </div>
 
     {% comment %} FOOTER STRIP (TODAS LAS FOTOS) {% endcomment %}
@@ -137,7 +179,7 @@
           <div
             class="modal-strip-item"
             data-index="{{ forloop.index0 }}"
-            data-large-src="{{ media | image_url: width: 2000 }}"
+            data-large-src="{{ media | image_url: width: 1500 }}"
           >
             <img src="{{ media.preview_image | image_url: width: 100, height: 100, crop: 'center' }}" alt="">
           </div>
